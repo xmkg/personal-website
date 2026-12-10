@@ -18,8 +18,6 @@ a{color:inherit}
 .top b{font-weight:500; color:var(--text)}
 .top .mark{font:italic 400 22px/1 "Instrument Serif",Georgia,serif; letter-spacing:.01em; color:var(--text); text-decoration:none}
 .top .mark span{color:var(--amber)}
-.top .st-s{display:none}
-.top .st-l .run{color:var(--amber-dim)}
 .keys{position:fixed; left:0; right:0; bottom:0; z-index:10; min-height:32px; display:flex; align-items:center; gap:6px 20px; flex-wrap:wrap;
   padding:5px 16px; background:var(--bg); border-top:1px solid var(--line); font:400 12px/1 var(--mono)}
 .keys a{text-decoration:none; color:var(--muted)}
@@ -106,7 +104,6 @@ html:not(.js) .grid{grid-template-columns:minmax(0,1fr)}
   .grid{grid-template-columns:minmax(0,1fr)}
   .side{display:none}
   .keys{position:static; height:auto; padding:10px 16px; border-top:0; border-bottom:1px solid var(--line)}
-  .top .st-l{display:none} .top .st-s{display:inline}
   .mid{padding:0 20px 40px} .pn-h{margin:0 -20px; padding-left:20px}
   .idump{display:block}
 }
@@ -209,7 +206,6 @@ html:not(.armed) .gdbl,html:not(.armed) .dbg{display:none}
 .mem .x.pt{text-decoration:underline; text-decoration-color:#e0604f; text-underline-offset:3px}
 .mem pre{cursor:text}
 .out .w.pt{color:#f08a73}
-.top .bld{color:var(--faint)}
 /* (gdb) */
 .gdbl{display:flex; align-items:center; gap:6px; color:var(--faint); margin-left:auto}
 .gdbl input{width:200px; background:transparent; border:0; border-bottom:1px solid var(--line); color:var(--text); font:inherit; padding:2px 0; outline:none}

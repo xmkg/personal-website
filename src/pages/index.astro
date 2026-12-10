@@ -109,7 +109,10 @@ const person = {
   // Decide before first paint whether the load sequence runs, so nothing flashes.
   (function () {
     var d = document.documentElement; d.classList.add('js');
-    if (new URLSearchParams(location.search).has('boot') && !matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('booting');
+    // once per session; ?boot replays it; never for reduced motion
+    var replay = new URLSearchParams(location.search).has('boot'), seen = false;
+    try { seen = sessionStorage.getItem('booted') === '1'; } catch (e) {}
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && (replay || !seen)) d.classList.add('booting');
   })();
 </script>
 
@@ -125,8 +128,6 @@ const person = {
 <body>
 <header class="top">
   <a class="mark" href="#about" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
-  <span class="st-l">x86-64 · pid 1 · <span class="run" id="st">running</span> · <span class="bld" id="build"></span></span>
-  <span class="st-s" id="sts" aria-hidden="true"></span>
 </header>
 <nav class="keys" aria-label="Primary">
   <a href="#about"><kbd>1</kbd>about</a><a href="#engine"><kbd>2</kbd>work</a><a href="/mustafa_gilor_cv.pdf"><kbd>3</kbd>cv</a><a href="https://github.com/xmkg" rel="me"><kbd>4</kbd>github</a><a href="https://www.linkedin.com/in/mustafakemalgilor/" rel="me"><kbd>5</kbd>linkedin</a><a href="https://twitter.com/mgilor" rel="me"><kbd>6</kbd>x</a><a href="mailto:mustafagilor@gmail.com"><kbd>7</kbd>email</a>

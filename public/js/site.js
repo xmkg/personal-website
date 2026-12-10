@@ -37,7 +37,7 @@
 
   const $ = (id) => document.getElementById(id);
   const codeEl = $('code'), srcEl = $('src'), memEl = $('mem'), memH = $('memh'), stackEl = $('stack');
-  const fnEl = $('fn'), srcH = $('srch'), st = $('st'), sts = $('sts'), buildEl = $('build');
+  const fnEl = $('fn'), srcH = $('srch');
   const gdbIn = $('gdb'), gdbOut = $('gdbout');
   const regEls = [...document.querySelectorAll('[data-regs]')];
   const toolbar = document.querySelector('.keys');
@@ -47,7 +47,6 @@
 
   function unavailable() {
     root.classList.remove('armed');
-    st.textContent = sts.textContent = 'Debugger unavailable · reload to retry';
   }
   if (!window.X86) { unavailable(); return; }
   fetch(new URL('program.json', location.href)).then((r) => r.json()).then(boot).catch(unavailable);
@@ -89,8 +88,6 @@
       s.len = d ? d.size - 1 : 0;   // a C string: the NUL is not written
       s.el.querySelector('.call').innerHTML = `write(1, <i>0x${hx(s.at, 1)}</i>, ${s.len})`;
     });
-    const stamp = cstr(P.build.addr).split(' ');
-    buildEl.textContent = `${stamp[1]} ${stamp[2]}`;
 
     // self-check: every word on the page must be the bytes the program writes
     secs.forEach((s) => s.words.forEach((w) => {
@@ -336,8 +333,6 @@
           if (result.textContent !== output) result.textContent = output;
         }
       }
-      st.textContent = status;
-      sts.textContent = s.halt ? status : `rip ${hx(s.pc, 6)} · rax ${s.r[0].toString(16)}`;
 
       // memory: an edit in progress, a hovered word, the buffer being written, or the code around rip
       if (!hasMemoryPane.matches) return;
@@ -753,6 +748,7 @@
   function finish() {
     if (done) return;
     done = true; raster = false; wake && wake(); bars(); render(false);
+    try { sessionStorage.setItem('booted', '1'); } catch (e) {}
     removeEventListener('keydown', skip);
     if (!location.hash) scrollTo(0, 0);
 
