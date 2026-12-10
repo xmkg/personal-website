@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: http://mustafagilor.com/sitemap.xml
+Sitemap: https://mustafagilor.com/sitemap.xml
