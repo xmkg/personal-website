@@ -1,0 +1,5 @@
+# Rule
+User-agent: *
+Allow: /
+
+Sitemap: https://mustafagilor.com/sitemap.xml

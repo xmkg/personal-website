@@ -1,0 +1,216 @@
+---
+// The page is the stdout of site.elf. Each file in src/content is one section: one function in the
+// binary that write()s the section's text, loaded at the section's address. After `astro build`,
+// tools/x86/build.py reads the [data-out] text back out of dist/index.html, compiles the program and
+// writes dist/site.elf and dist/program.json, which public/js/site.js runs in the browser.
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '../styles/site.css';
+
+interface Fd { label: string; href: string; me?: boolean }
+interface Section {
+  fn: string; at: number; size: number; hidden?: boolean;
+  title?: string; tagline?: string; heading?: string; note?: string; range?: boolean;
+  tags?: string[]; link?: string; fds?: Fd[];
+}
+type MdModule = { frontmatter: Section; compiledContent: () => string | Promise<string> };
+
+const modules = Object.values(import.meta.glob<MdModule>('../content/*.md', { eager: true }));
+const sections = await Promise.all(modules.map(async (m) => ({
+  ...m.frontmatter,
+  html: String(await m.compiledContent()).trim(),
+})));
+sections.sort((a, b) => a.at - b.at);
+for (const [i, s] of sections.entries()) {
+  const next = sections[i + 1];
+  if (next && s.at + s.size > next.at) throw new Error(`src/content: ${s.fn} (0x${s.at.toString(16)} + 0x${s.size.toString(16)}) runs into ${next.fn}`);
+}
+
+const hex = (n: number) => '0x' + n.toString(16);
+const kb = (n: number) => (n % 1024 ? `${n} bytes` : `${n / 1024} KB`);
+// every paragraph of a section body is printed; the first paragraph of the intro is the lead
+const out = (html: string, intro = false) => {
+  let first = true;
+  return html.replace(/<p>/g, () => {
+    const cls = intro ? (first ? ' class="lead"' : ' class="muted"') : '';
+    first = false;
+    return `<p${cls} data-out>`;
+  });
+};
+const bare = (url: string) => url.replace(/^https?:\/\//, '');
+
+const site = 'https://mustafagilor.com/';
+const title = 'Mustafa Kemal Gılor (Gilor) | Software Engineer & Indie Game Developer';
+const description = 'Mustafa Kemal Gılor (Gilor): software engineer at Canonical building fast, reliable systems software in C++ (Multipass, tdslite), and an indie game developer.';
+const image = `${site}assets/images/pp.jpg`;
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: 'Mustafa Kemal Gılor',
+  alternateName: ['Mustafa Kemal Gilor', 'Mustafa Gılor', 'Mustafa Gilor'],
+  givenName: 'Mustafa Kemal',
+  familyName: 'Gılor',
+  url: site,
+  image,
+  jobTitle: 'Software Engineer',
+  worksFor: { '@type': 'Organization', name: 'Canonical', url: 'https://canonical.com/' },
+  description: 'Software engineer building fast, reliable systems software in C++, and an indie game developer.',
+  birthPlace: 'Izmir, Turkey',
+  knowsAbout: ['C++', 'Systems programming', 'Virtualization', 'Embedded systems', 'Game development'],
+  sameAs: [
+    'https://www.linkedin.com/in/mustafakemalgilor/',
+    'https://www.facebook.com/mustafa.gilor',
+    'https://twitter.com/mgilor',
+    'https://github.com/xmkg',
+    'https://gitlab.com/mustafakemalgilor',
+    'https://hub.docker.com/u/mustafagilor',
+    'https://medium.com/@mustafagilor',
+  ],
+};
+---
+<!DOCTYPE html>
+<html lang="en" prefix="og: http://ogp.me/ns#">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={description}>
+<meta name="author" content="Mustafa Kemal Gılor">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="canonical" href={site}>
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
+<link rel="manifest" href="/assets/favicon/site.webmanifest">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+
+<meta property="og:title" content={title}>
+<meta property="og:type" content="profile">
+<meta property="og:description" content={description}>
+<meta property="og:image" content={image}>
+<meta property="og:image:width" content="400">
+<meta property="og:image:height" content="400">
+<meta property="og:image:alt" content="Portrait of Mustafa Kemal Gılor">
+<meta property="og:url" content={site}>
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Mustafa Kemal Gılor">
+<meta property="profile:first_name" content="Mustafa Kemal">
+<meta property="profile:last_name" content="Gılor">
+<meta property="profile:username" content="mustafagilor">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:site" content="@mgilor">
+<meta name="twitter:creator" content="@mgilor">
+<script type="application/ld+json" set:html={JSON.stringify(person)} />
+
+<script is:inline>
+  // Decide before first paint whether the load sequence runs, so nothing flashes.
+  (function () {
+    var d = document.documentElement; d.classList.add('js');
+    if (new URLSearchParams(location.search).has('boot') && !matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('booting');
+  })();
+</script>
+
+<!-- Google tag (gtag.js) - Google Analytics 4 -->
+<script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-7V6B0YH5EP"></script>
+<script is:inline>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-7V6B0YH5EP');
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#about" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
+  <span class="st-l">x86-64 · pid 1 · <span class="run" id="st">running</span> · <span class="bld" id="build"></span></span>
+  <span class="st-s" id="sts" aria-hidden="true"></span>
+</header>
+<nav class="keys" aria-label="Primary">
+  <a href="#about"><kbd>1</kbd>about</a><a href="#engine"><kbd>2</kbd>work</a><a href="/mustafa_gilor_cv.pdf"><kbd>3</kbd>cv</a><a href="https://github.com/xmkg" rel="me"><kbd>4</kbd>github</a><a href="https://www.linkedin.com/in/mustafakemalgilor/" rel="me"><kbd>5</kbd>linkedin</a><a href="https://twitter.com/mgilor" rel="me"><kbd>6</kbd>x</a><a href="mailto:mustafagilor@gmail.com"><kbd>7</kbd>email</a>
+  <label class="gdbl">(gdb) <input id="gdb" autocomplete="off" spellcheck="false" aria-label="GDB command" placeholder="help"></label>
+  <span class="dbg"><button type="button" data-dbg="step"><kbd aria-hidden="true">s</kbd>step</button><button type="button" data-dbg="cont"><kbd aria-hidden="true">c</kbd>continue</button><button type="button" data-dbg="restart"><kbd aria-hidden="true">r</kbd>restart</button></span>
+</nav>
+
+<div class="grid">
+  <aside class="side l" aria-hidden="true">
+    <section class="pn code"><h2>code <span id="fn"></span></h2><ol id="code"></ol></section>
+    <section class="pn srcp"><h2>source <span id="srch">site.cpp</span></h2><ol id="src"></ol></section>
+    <section class="pn regs"><h2>registers</h2><pre data-regs></pre></section>
+  </aside>
+
+  <main class="mid" id="main">
+    <div class="pn-h" aria-hidden="true">stdout</div>
+    <div class="out">
+      {sections.map((s) => {
+        const hid = s.fn === 'about' ? 'name' : `${s.fn}-h`;
+        const heading = s.heading ?? s.fn;
+        return (
+          <section class="sec" id={s.fn} data-fn={s.fn} data-at={hex(s.at)} data-size={hex(s.size)}
+                   data-hidden={s.hidden ? '' : undefined} hidden={s.hidden} aria-labelledby={hid}>
+            <p class="call" aria-hidden="true"></p>
+            {s.title ? (
+              <Fragment>
+                <h1 id={hid} data-out>{s.title}</h1>
+                {s.tagline && <p class="tag" data-out>{s.tagline}</p>}
+                <Fragment set:html={out(s.html, true)} />
+              </Fragment>
+            ) : (
+              <Fragment>
+                {s.range && <p class="range" aria-hidden="true">{hex(s.at)}–{hex(s.at + s.size - 1)} · {kb(s.size)}</p>}
+                <h2 class="t" id={hid} data-out><span class="sym">{s.fn}</span><wbr />{heading.slice(s.fn.length)}:</h2>
+                {s.note && <p class="note" data-out>{s.note}</p>}
+                <Fragment set:html={out(s.html)} />
+                {s.fn === 'tdslite' && <details class="trace" data-trace={s.fn} data-write hidden>
+                  <summary>Trace this write</summary>
+                  <pre class="instruction"></pre>
+                  <pre class="buffer-preview"></pre>
+                  <button type="button" data-dbg="step">Step one instruction</button>
+                  <p class="write-result" role="status"></p>
+                </details>}
+                {s.fds && (
+                  <div class="fd">
+                    {s.fds.map((f, i) => (
+                      <p data-out><span class="n">fd {i + 3}</span> <a href={f.href} rel={f.me ? 'me' : undefined}>{f.label}</a></p>
+                    ))}
+                  </div>
+                )}
+                {s.tags && <details class="trace" data-trace={s.fn} hidden>
+                  <summary>Trace this function</summary>
+                  <pre class="instruction"></pre>
+                  <button type="button" data-dbg="step">Step one instruction</button>
+                </details>}
+                {s.tags && <ul class="meta">{s.tags.map((t) => <li data-out>{t}</li>)}</ul>}
+                {s.link && <p class="go" data-out><a href={s.link}>{bare(s.link)} →</a></p>}
+              </Fragment>
+            )}
+          </section>
+        );
+      })}
+
+      <footer class="exit"><span>© Mustafa Kemal Gılor</span><a class="elf" href="?boot">Replay boot</a><a class="elf" href="/site.elf" download>site.elf</a></footer>
+    </div>
+  </main>
+
+  <aside class="side r" aria-label="Machine state">
+    <section class="pn regs"><h2>registers</h2><pre data-regs></pre></section>
+    <section class="pn mem"><h2>memory <span id="memh"></span></h2><pre id="mem" tabindex="-1"></pre></section>
+    <section class="pn stack"><h2>stack</h2><pre id="stack"></pre></section>
+  </aside>
+</div>
+
+<span class="sr-only" id="execution-status" role="status"></span>
+<pre class="gdbout" id="gdbout" hidden aria-live="polite"></pre>
+
+<div class="c64" id="c64" hidden aria-hidden="true">
+  <canvas></canvas>
+  <div class="scr"><pre></pre></div>
+  <p class="hint">CLICK OR PRESS ANY KEY TO SKIP</p>
+</div>
+
+<script is:inline src="/js/emu.js"></script>
+<script is:inline src="/js/site.js"></script>
+</body>
+</html>
