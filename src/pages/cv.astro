@@ -1,0 +1,113 @@
+---
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '../styles/cv.css';
+import { person, site, image } from '../data/person';
+import Analytics from '../components/Analytics.astro';
+import PageTransition from '../components/PageTransition.astro';
+import { cv } from '../data/cv';
+
+const url = site + 'cv/';
+const title = person.name + ' (Gilor) | Senior C++ Systems Engineer | CV';
+const description = 'Mustafa Kemal Gılor’s CV. C++ systems engineering at Canonical, technical leadership at Nettsi, virtualization, low-latency networking and embedded systems.';
+const profile = { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, description, url,
+  mainEntity: { ...person, alumniOf: { '@type': 'CollegeOrUniversity', name: cv.education.school } } };
+const sections = ['Experience', 'Projects', 'Publications', 'Education', 'Skills'];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#0b0b0c" />
+  <link rel="canonical" href={url} />
+  <link rel="icon" href="/favicon.ico" />
+  <meta property="og:type" content="profile" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={url} />
+  <meta property="og:image" content={image} />
+  <meta property="og:image:alt" content={'Portrait of ' + person.name} />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json" set:html={JSON.stringify(profile)} />
+  <Analytics />
+</head>
+<body>
+  <PageTransition />
+  <header>
+    <div class="bar">
+      <a class="mark" href="/" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
+      <a href="/">Home</a><span>/</span> CV
+      {import.meta.env.DEV ? <button onclick="window.print()">Print / Save PDF</button> :
+        <a class="download" href="/mustafa_gilor_cv.pdf" download>
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>
+          Download PDF
+        </a>}
+    </div>
+  </header>
+  <main>
+    <h1>{person.name}</h1>
+    <p class="role">{cv.role}</p>
+    <div class="contacts">
+      <span>İzmir, Türkiye</span>
+      {cv.contacts.map(([label, href]) => <a href={href}>{label}</a>)}
+      <a class="print" href={url}>mustafagilor.com/cv</a>
+    </div>
+    <p class="summary">{cv.summary}</p>
+    <nav aria-label="CV sections">{sections.map(label =>
+      <a href={'#' + label.toLowerCase().replace(' ', '-')}>{label}</a>)}</nav>
+    <section id="experience">
+      <h2>Experience</h2>
+      {cv.jobs.map(job => <article id={job.anchor}>
+        {job.anchor === 'netas' && <h2 class="print">Experience continued</h2>}
+        <div class="row">
+          <h3>{job.anchor === 'early-work' ? job.company : <a href={'/#' + job.anchor}>{job.company}</a>}</h3>
+          <small>{job.location}</small>
+        </div>
+        {job.tenure && <div class="row tenure">
+          <h4>{job.tenure.title}</h4><small>{job.tenure.dates}</small>
+        </div>}
+        {job.roles.map(role => <div class="position">
+          <div class="row">
+            {job.tenure ? <h5>{role.title}</h5> : <h4>{role.title}</h4>}
+            <small>{role.dates}</small>
+          </div>
+          <ul>{role.achievements.map(text => <li>{text}</li>)}{role.details?.map(text => <li class="web">{text}</li>)}</ul>
+          <p class="tools">{role.tools}</p>
+        </div>)}
+      </article>)}
+    </section>
+    <section id="projects">
+      <h2>Projects</h2>
+      {cv.projects.map(project => <article>
+        <div class="row"><h3><a href={project.url}>{project.name}</a></h3><small>{project.role}</small></div>
+        <p>{project.description} {project.anchor && <a class="more" href={'/#' + project.anchor}>Inspect tdslite’s 2 KB region</a>}</p>
+      </article>)}
+    </section>
+    <section id="publications">
+      <h2>Publications</h2>
+      <div class="row"><h3><a href={cv.publication.url}>{cv.publication.title}</a></h3><small>{cv.publication.credit}</small></div>
+      <p>{cv.publication.description}</p>
+    </section>
+    <section id="education">
+      <h2>Education</h2>
+      <div class="row"><h3>{cv.education.school}</h3><small>{cv.education.dates}</small></div>
+      <p>{cv.education.degree}</p>
+    </section>
+    <section id="skills">
+      <h2>Skills & interests</h2>
+      <dl>{cv.skills.map(([category, items, compact]) => (
+        <Fragment>
+          <div class:list={{ web: compact !== undefined }}><dt>{category}</dt><dd>{items}</dd></div>
+          {compact && <div class="print"><dt>{compact[0]}</dt><dd>{compact[1]}</dd></div>}
+        </Fragment>
+      ))}</dl>
+    </section>
+    <footer><a href="/">← Back to homepage</a><a href="#">Back to top ↑</a></footer>
+  </main>
+</body>
+</html>

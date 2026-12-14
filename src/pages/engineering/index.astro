@@ -1,0 +1,22 @@
+---
+import Engineering from '../../layouts/Engineering.astro';
+import { articles, feed, series } from '../../data/articles';
+---
+<Engineering>
+  <div class="index-title">
+    <h1>Engineering<span>.</span></h1>
+    <a href={feed} type="application/rss+xml">RSS ↗</a>
+  </div>
+  <h2 class="collection">{series}</h2>
+  {articles.map(post => (
+    <article class="entry">
+      <a href={post.href}>
+        <img src={post.cover} width="1280" height="800" alt={post.alt}/>
+        <small><time datetime={post.date}>{post.published}</time> · {post.minutes} min read</small>
+        <h3>{post.title} <span aria-hidden="true">→</span></h3>
+        <p>{post.description}</p>
+      </a>
+    </article>
+  ))}
+  <footer><a href="/#engine">← Back to the engine</a><a href="#">Back to top ↑</a></footer>
+</Engineering>

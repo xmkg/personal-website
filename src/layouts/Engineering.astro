@@ -1,0 +1,57 @@
+---
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '../styles/engineering.css';
+import Analytics from '../components/Analytics.astro';
+import PageTransition from '../components/PageTransition.astro';
+import { articles, feed, series } from '../data/articles';
+import { site, person } from '../data/person';
+
+interface Props { post?: (typeof articles)[number] }
+const { post } = Astro.props;
+const title = post?.title ?? 'Engineering';
+const description = post?.description ?? series + ' · Articles by ' + person.name;
+const url = new URL(post?.href ?? '/engineering/', site).href;
+const cover = post ?? articles.at(-1)!;
+const image = new URL(cover.cover, site).href;
+const schema = post ? {
+  '@type': 'Article', headline: title, image, datePublished: post.date, author: person,
+  isPartOf: { '@type': 'CreativeWorkSeries', name: series, url: site + 'engineering/' },
+} : {
+  '@type': 'CollectionPage', name: title, author: person,
+  hasPart: articles.map(a => ({ '@type': 'Article', headline: a.title, url: new URL(a.href, site).href })),
+};
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{title} | {person.name}</title>
+  <meta name="description" content={description}/>
+  <link rel="canonical" href={url}/>
+  <link rel="icon" href="/favicon.ico"/>
+  <link rel="alternate" type="application/rss+xml" title="Engineering" href={feed}/>
+  <meta property="og:type" content={post ? 'article' : 'website'}/>
+  <meta property="og:url" content={url}/>
+  <meta property="og:title" content={title}/>
+  <meta property="og:description" content={description}/>
+  <meta property="og:image" content={image}/>
+  <meta property="og:image:alt" content={cover.alt}/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <script type="application/ld+json" set:html={JSON.stringify({ '@context':'https://schema.org', url, description, ...schema })}/>
+  <Analytics />
+</head>
+<body>
+  <PageTransition />
+  <header><div class="bar">
+    <a href="/" class="mark" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
+    <a href="/">Home</a><span>/</span>
+    {post ? <a href="/engineering/">Engineering</a> : 'Engineering'}
+    <a href="/cv/" class="cv">CV</a>
+  </div></header>
+  <main><slot /></main>
+</body>
+</html>

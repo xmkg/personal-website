@@ -1,0 +1,197 @@
+---
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '../styles/engineering.css';
+import Analytics from '../components/Analytics.astro';
+import PageTransition from '../components/PageTransition.astro';
+import { stages, tasks, incidents, scenes } from '../data/engineering';
+import { site, person } from '../data/person';
+
+const title = 'How I direct a team of AI agents';
+const description = 'How I direct AI agents to build a Rust MMORPG, investigate rendering performance and test the results on a Celeron N4000.';
+const url = site + 'engineering/';
+const cover = '/assets/engineering/dawn.png';
+const sections = [['workflow','Delegation'],['board','Work board'],['terrain','Visual review'],['incidents','Incidents'],['timing','Verification'],['mesa','Mesa'],['limits','Limits']];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{title} | {person.name}</title>
+  <meta name="description" content={description}/>
+  <meta name="theme-color" content="#0b0b0c"/>
+  <link rel="canonical" href={url}/>
+  <link rel="icon" href="/favicon.ico"/>
+  <meta property="og:type" content="article"/>
+  <meta property="og:title" content={title}/>
+  <meta property="og:description" content={description}/>
+  <meta property="og:url" content={url}/>
+  <meta property="og:image" content={new URL(cover,site).href}/>
+  <meta property="og:image:alt" content="Dawn over the market in a test scene"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context':'https://schema.org', '@type':'Article', headline:title, description, url,
+    image:new URL(cover,site).href, author:person
+  })}/>
+  <Analytics />
+</head>
+<body>
+  <PageTransition />
+  <header><div class="bar">
+    <a href="/" class="mark" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
+    <a href="/">Home</a><span>/</span> Engineering
+    <a href="/cv/" class="cv">CV</a>
+  </div></header>
+  <main>
+    <article>
+      <p class="byline">{person.name} · December 2026</p>
+      <h1>I don’t write the code <br/>on <em>this project.</em></h1>
+      <p class="lead">I’m building a multiplayer RPG in Rust. AI agents write every line of code. I choose the architecture, set the constraints and decide which changes make it into the game.</p>
+      <figure class="cover">
+        <img src={cover} width="1280" height="800" alt="Sunrise through a bank of fog above the roofs of a market square"/>
+        <figcaption>Testing sunlight in fog. Two agents once sent me a comparison of a lighting effect I couldn’t see.</figcaption>
+      </figure>
+      <p>I used to lead 30 engineers and QA specialists at Nettsi. I still ask the same question when someone says “done.” What did you actually check?</p>
+      <p>Four terrain shaders passed the technical checks. The fastest made the world look like a grid. <a href="#terrain">Try the comparison</a> and see which version you’d keep.</p>
+      <nav aria-label="In this article">{sections.map(([id,label],i)=><a href={'#'+id}><span>0{i+1}</span>{label}</a>)}</nav>
+
+      <section id="workflow">
+        <h2>What I delegate</h2>
+        <p>I work through problems with the lead agent in chat. I use the board to prioritize tasks, review implementations and record decisions that need to outlive the conversation.</p>
+        <p>The lead usually has five client workers and one server worker. If two tasks touch the same code, I leave a slot empty.</p>
+        <div class="flow">
+          {stages.map(([name,heading,body],i)=>
+            <details open={i===0} name="workflow">
+              <summary><span>0{i+1}</span>{name}</summary>
+              <div><strong>{heading}</strong> {body}</div>
+            </details>)}
+        </div>
+        <p>An agent can tell me how much faster a shader is. Whether I can live with what it did to the grass is my problem.</p>
+      </section>
+
+      <section id="board">
+        <h2>From the work board</h2>
+        <p>I’ve condensed three tasks from November and December. I can reopen any of them after a merge if something looks wrong in the game.</p>
+        <div class="board">
+          <div class="cap"><span>Historical snapshot</span><span>3 tasks</span></div>
+          {tasks.map(({id,name,date,times,link},i)=>
+            <details name="board" open={i===0}>
+              <summary><code>{id}</code><b>{name}</b><small>{date}</small></summary>
+              <ol>{times.map(([stamp,step,text])=><li><code>{stamp}</code><div><strong>{step}</strong>{text}</div></li>)}</ol>
+              <a href={link}>See what happened ↓</a>
+            </details>)}
+        </div>
+      </section>
+
+      <section id="terrain">
+        <h2>The fastest version lost</h2>
+        <p>The original shader blended four neighboring cells and used noise to hide the tile boundaries. On my two-core Celeron N4000, terrain alone took 12.66 ms per frame in Colony64. We compared three alternatives.</p>
+        <p>Drag the divider to compare the shaders. Watch the shoreline or the dirt track. The vegetation moves between captures, so focus on the ground.</p>
+        <figure class="compare">
+          <div class="choices">
+            <label>Scene <select id="scene"><option value="west">Riverbank</option><option value="field">Field</option></select></label>
+            <label>Alternative shader <select id="style"><option value="straight">Straight edges</option><option value="one-neighbour">One neighbor</option></select></label>
+          </div>
+          <div class="split">
+            <img id="before" src="/assets/engineering/west-full.png" width="400" height="240" alt="Original terrain blending" loading="lazy"/>
+            <img id="after" src="/assets/engineering/west-straight.png" width="400" height="240" alt="Alternative terrain blending" loading="lazy"/>
+            <div class="divider" aria-hidden="true"></div>
+            <input id="slider" type="range" min="0" max="100" value="50" aria-label="Percentage of original terrain visible"/>
+          </div>
+          <figcaption><span>Original</span><span id="variant">Straight edges</span></figcaption>
+        </figure>
+        <table>
+          <caption>N4000 · Colony64 benchmark · mean of four runs</caption>
+          <thead><tr><th>Style</th><th>Terrain</th><th>Frame</th></tr></thead>
+          <tbody>{[['Original','12.66','40.08'],['Calm','12.31','39.78'],['One neighbor','9.93','37.63'],['Straight edges','8.41','36.67']].map(([name,terrain,frame])=>
+            <tr><th scope="row">{name}</th><td>{terrain} ms</td><td>{frame} ms</td></tr>)}</tbody>
+        </table>
+        <p>The screenshots are from the visual review. We timed a separate scene, reversing the shader order every other run.</p>
+        <p>I kept the noise and sampled just the neighbor with the highest blending weight. That let the compiler generate SIMD16 code on the N4000. The original ran at SIMD8.</p>
+        <p>We saved 2.45 ms per frame. Dropping the noise would have saved another 0.96 ms, but I could see the four-meter grid. We removed the other three versions. No extra graphics setting, three fewer code paths to maintain.</p>
+      </section>
+
+      <section id="incidents">
+        <h2>What went wrong</h2>
+        <p>The embarrassing part of running several agents at once is how efficiently they can agree that everything is fine. I record what went wrong, what it cost and what we changed.</p>
+        <div class="incidents">{incidents.map(([incident,fix])=>
+          <details><summary>{incident}</summary><p>{fix}</p></details>)}</div>
+      </section>
+
+      <section id="timing">
+        <h2>Make it fail first</h2>
+        <p>A chat timing test failed under load, then passed three times on its own. I wanted to make it fail on demand.</p>
+        <p>We pinned the test to a single CPU core alongside eight busy loops. It failed 15 times in 20 runs. A scheduling delay on the receiving thread looked like a bug in the game. With a clock the test could control, it passed all 20 runs under the same load.</p>
+        <h3>How fast is a frame?</h3>
+        <p>On November 27 we alternated two builds on the same machine. These numbers cover a batch of changes. Isolating one commit would take another experiment.</p>
+        <figure class="chart">
+          <div class="choices"><label>Metric <select id="metric"><option value="frame">Frame time (ms)</option><option value="cycles">CPU cycles (millions / frame)</option></select></label></div>
+          <div class="legend"><span>Previous build</span><span>New build</span></div>
+          {(['frame','cycles'] as const).map(metric=>
+            <div data-metric={metric}>
+              <h4>{metric==='frame'?'Frame time (ms)':'Millions of CPU cycles per frame'}</h4>
+              {scenes.map(scene=><div class="series">
+                <strong>{scene.name}</strong>
+                {scene[metric].map((value,i)=><div class="sample"><span class="sr">{i?'New':'Previous'}</span><i style={'width:'+100*value/(metric==='frame'?60:120)+'%'}></i>{value.toFixed(metric==='frame'?2:1)}</div>)}
+              </div>)}
+            </div>)}
+          <figcaption>Celeron N4000 · 1853 × 1013 viewport · 50% render scale · two 30-second runs per build, per scene. Lower is better.</figcaption>
+        </figure>
+        <p>With 200 characters on screen, frame time fell from 54.27 to 47.41 ms. That’s still only about 21 frames per second.</p>
+      </section>
+
+      <section id="mesa">
+        <h2>Following the tests into Mesa</h2>
+        <p>One integration run took 42 minutes. Window and graphics tests accounted for 33 of them. We use Mesa’s software Vulkan driver, lavapipe, to check rendered images against approved references.</p>
+        <p>Across eight tests, pipeline creation accounted for 76–96% of busy CPU samples. Rasterizer threads accounted for just 1–3%.</p>
+        <p>In one login test, 173 graphics pipelines shared just 26 distinct shader stages. Every pipeline creation repeated the SPIR-V to NIR translation and optimization passes. Mesa’s disk shader cache only covered the later LLVM step.</p>
+        <p>We patched lavapipe to cache the optimized NIR for each stage. I can still run individual tests against stock Mesa. Our integration gate requires the patch. We timed the same 60 tests on an idle 16-core machine.</p>
+        <table><caption>60 rendering tests · 10 parallel jobs</caption>
+          <thead><tr><th>Driver and cache</th><th>Elapsed</th><th>CPU time</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Stock</th><td>151.8 s</td><td>1,844 s</td></tr>
+            <tr><th scope="row">Patched, empty</th><td>68.5–71.8 s</td><td>395–424 s</td></tr>
+            <tr><th scope="row">Patched, warm</th><td>42.1–44.3 s</td><td>244–257 s</td></tr>
+          </tbody>
+        </table>
+        <p>With a warm cache I get an answer in about 43 seconds. All 205 rendering and visual tests passed on the patched driver, including the reference image comparisons.</p>
+      </section>
+
+      <section id="limits">
+        <h2>Where I still spend my time</h2>
+        <p>I missed the overlap between two assignments until both workers fixed the same shadow. The board was full of green checks.</p>
+        <p>A regression test can preserve a bug just as effectively as a feature. Every check costs time, and now I have a work board to maintain, too. I’m still working out which decisions deserve a permanent rule and which ones just need a conversation.</p>
+        <p>I’d rather spend my time figuring out how to get those 200 characters past 21 frames a second on a Celeron.</p>
+      </section>
+      <footer><a href="/#engine">← Back to the engine</a><a href="#">Back to top ↑</a></footer>
+    </article>
+  </main>
+  <script>
+    const scene = document.querySelector<HTMLSelectElement>('#scene')!;
+    const candidate = document.querySelector<HTMLSelectElement>('#style')!;
+    const slider = document.querySelector<HTMLInputElement>('#slider')!;
+    const split = document.querySelector<HTMLElement>('.split')!;
+    const metric = document.querySelector<HTMLSelectElement>('#metric')!;
+    function compare() {
+      const prefix = '/assets/engineering/' + scene.value;
+      document.querySelector<HTMLImageElement>('#before')!.src = prefix + '-full.png';
+      document.querySelector<HTMLImageElement>('#after')!.src = prefix + '-' + candidate.value + '.png';
+      document.querySelector('#variant')!.textContent = candidate.selectedOptions[0].text;
+    }
+    function slide() { split.style.setProperty('--cut', slider.value + '%'); }
+    function measure() {
+      document.querySelectorAll<HTMLElement>('[data-metric]').forEach(plot => {
+        plot.hidden = plot.dataset.metric !== metric.value;
+      });
+    }
+    scene.onchange = candidate.onchange = compare;
+    metric.onchange = measure;
+    slider.oninput = slide;
+    compare(); slide(); measure();
+    document.documentElement.classList.add('interactive');
+  </script>
+</body>
+</html>

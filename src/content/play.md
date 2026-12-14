@@ -2,7 +2,7 @@
 fn: play
 at: 0x407000
 size: 0x800
-# compiled into site.elf but never called; shown only after `call play` in the (gdb) prompt
+# Compiled into site.elf but never called by main.
 hidden: true
 note: nothing calls this function
 ---

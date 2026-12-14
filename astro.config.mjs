@@ -2,6 +2,15 @@
 import { defineConfig } from 'astro/config';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { generateCV } from './tools/cv.mjs';
+
+const site = 'https://mustafagilor.com';
+const cv = {
+  name: 'cv-pdf',
+  hooks: {
+    'astro:build:done': ({ dir }) => generateCV(fileURLToPath(dir), new URL(site)),
+  },
+};
 
 /** After the page is rendered, compile the program it is the output of (tools/x86/build.py). */
 const x86 = {
@@ -18,7 +27,7 @@ const x86 = {
 };
 
 export default defineConfig({
-  site: 'https://mustafagilor.com',
+  site,
   trailingSlash: 'ignore',
-  integrations: [x86],
+  integrations: [cv, x86],
 });

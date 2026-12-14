@@ -1,0 +1,79 @@
+<div id="disk-load" hidden aria-hidden="true">
+  <div class="screen"><pre></pre></div>
+</div>
+
+<script is:inline>
+  (() => {
+    // Leave navigation to the browser. Only the destination plays the loading cue.
+    const key = 'c64-destination';
+    const pages = new Map([['/', 'HOME'], ['/cv/', 'CV'], ['/engineering/', 'ENGINEERING']]);
+    const page = url => pages.get(url.pathname.replace(/\/?$/, '/')) ??
+      (/^\/engineering\/[a-z0-9-]+\/?$/.test(url.pathname) ? 'ARTICLE' : undefined);
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    const overlay = document.getElementById('disk-load');
+    const hide = () => { overlay.hidden = true; };
+    let pending;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+    } catch { /* Storage can be unavailable in private browsing. */ }
+
+    const destination = page(location);
+    if (motion.matches && destination && pending?.href === location.href &&
+        Date.now() - pending.time < 10000 &&
+        performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+      document.documentElement.classList.remove('booting');
+      const hold = destination === 'CV' ? 500 : 280;
+      overlay.dataset.destination = destination;
+      overlay.style.setProperty('--hold', hold + 'ms');
+      overlay.querySelector('pre').textContent = destination === 'HOME'
+        ? 'READY.\nSYS 49152'
+        : `LOAD "${destination}",8,1\nSEARCHING FOR ${destination}\nLOADING`;
+      overlay.hidden = false;
+      overlay.addEventListener('animationend', event => {
+        if (event.target === overlay && !event.pseudoElement) hide();
+      });
+      for (const type of ['pagehide', 'pointerdown', 'keydown', 'wheel', 'touchstart'])
+        window.addEventListener(type, hide, { once: true, passive: true });
+      setTimeout(hide, hold + 300);
+    }
+
+    window.addEventListener('click', event => {
+      if (!motion.matches || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || !page(url) || page(url) === destination ||
+          url.searchParams.has('boot')) return;
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ href: url.href, time: Date.now() }));
+      } catch { /* Normal navigation still works. */ }
+    });
+  })();
+</script>
+
+<style>
+  #disk-load[hidden]{display:none}
+  #disk-load{
+    position:fixed;inset:0;z-index:100;pointer-events:none;
+    padding:clamp(10px,3vmin,28px);background:#0b0b0c;overflow:hidden;
+    animation:unload 200ms ease-out var(--hold) both;
+  }
+  #disk-load::before{
+    content:"";position:absolute;inset:-80px 0;
+    background:repeating-linear-gradient(#7a5cff 0 6px,#121216 6px 14px,#4fe3ff 14px 19px,
+      #ff4fa3 19px 29px,#121216 29px 43px,#ffd36e 43px 46px,#ff8a3d 46px 55px,#121216 55px 80px);
+    animation:raster 300ms steps(10) both;
+  }
+  .screen{
+    position:relative;height:100%;display:grid;place-items:center;
+    background:repeating-linear-gradient(#0002 0 1px,transparent 1px 3px),#121216;
+  }
+  pre{margin:0;width:26ch;color:#e6dfd2;font:500 clamp(13px,2vw,20px)/1.65 var(--mono)}
+  #disk-load[data-destination="CV"] pre{width:max-content;font-size:clamp(18px,5vw,28px);color:#f6f3ec}
+  pre::after{content:"";display:inline-block;width:.62em;height:1.05em;vertical-align:-.15em;background:#ffb547}
+  @keyframes raster{to{transform:translateY(80px)}}
+  @keyframes unload{from{opacity:1}to{opacity:0}}
+  @media print,(prefers-reduced-motion:reduce){#disk-load{display:none}}
+</style>

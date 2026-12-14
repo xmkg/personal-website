@@ -12,6 +12,7 @@ The text lives in `src/content/*.md`, one file per section. The front matter set
 
 ```sh
 npm install
+npx playwright install chromium --only-shell  # once per Playwright version
 npm run dev       # edit text and layout (the debugger panels stay empty)
 npm run build     # render the page, compile site.elf, check the interpreter against gdb
 npm run preview   # serve dist/ with the program running
@@ -23,11 +24,24 @@ and gdb inside WSL). CI installs them and deploys `master` to GitHub Pages.
 ## How it fits together
 
 - `src/pages/index.astro` renders the sections into `dist/index.html`.
+- Each Markdown file in `src/articles/` generates an article, an entry on `/engineering/`
+  and an item in `/engineering/rss.xml`. Add new article URLs to `public/sitemap.xml`.
+  Keep unpublished work in `src/drafts/`. The original case study there uses the curated
+  board excerpts and measurements in `src/data/engineering.ts`. Keep private board exports
+  out of the build.
+- Edit `src/data/cv.ts` for the CV and `src/data/person.ts` for shared identity details.
+  Astro renders `/cv/` as static HTML. During production builds `tools/cv.mjs` prints that
+  page with Chromium to `dist/mustafa_gilor_cv.pdf`. Check the two A4 pages after content
+  changes. The print rules in `src/styles/cv.css` start page two at Netaş.
+  Role details appear only on the web. In development the CV button opens the browser print dialog.
 - `tools/x86/build.py` reads the printed text back out of the page, generates C++ and a linker
   script, builds `dist/site.elf`, single-steps it under gdb and writes `dist/program.json`.
-- `public/js/emu.js` is the x86-64 interpreter the page runs the binary with;
-  `tools/x86/verify.js` fails the build if it differs from gdb on any step.
-- `public/js/site.js` draws the debugger: code, source, registers, memory, stack and the `(gdb)` prompt.
+- The generated `print()` function writes each section to stdout in chunks of up to 32 bytes.
+  `tools/x86/verify.js` checks the browser interpreter against gdb at every step, validates
+  saved return addresses and checks that the writes cover each visible section in order.
+- `public/js/site.js` maps words to byte offsets in those chunks. The opening runs through
+  the last write in About. Scrolling then moves the debugger through the recorded execution.
+  During each write the cursor moves through the buffer while the instruction pointer stays on `syscall`.
 
 ## Third-party components
 

@@ -15,6 +15,10 @@ const fail = (msg) => { console.error(msg); process.exit(1); };
 P.trace.forEach((t, i) => {
   const at = `step ${i} (pc 0x${t.pc.toString(16)})`;
   if (m.pc !== BigInt(t.pc)) fail(`${at}: pc 0x${m.pc.toString(16)}`);
+  for (const { sp, pc } of m.frames) {
+    const slot = t.st.find(([addr]) => BigInt('0x' + addr) === sp);
+    if (!slot || BigInt('0x' + slot[1]) !== BigInt(pc)) fail(`${at}: invalid return address for call stack`);
+  }
   P.regs.forEach((n, j) => {
     let want = BigInt('0x' + t.r[j]), got = m.reg(n);
     if (n === 'r11') { want &= ~TF; got &= ~TF; }
@@ -27,4 +31,14 @@ P.trace.forEach((t, i) => {
   m.step();
 });
 if (!m.halt || m.halt.exit !== P.exit) fail(`ended with ${JSON.stringify(m.halt)}, gdb saw exit ${P.exit}`);
+let offset = 0;
+for (const { addr, len } of P.stdout) {
+  for (let done = 0; done < len;) {
+    const w = m.out[offset++];
+    if (!w || w.fd !== 1 || w.addr !== addr + done || w.len !== Math.min(32, len - done))
+      fail(`invalid stdout chunk at 0x${(addr + done).toString(16)}`);
+    done += w.len;
+  }
+}
+if (offset !== m.out.length || m.frames.length) fail('unexpected writes or unreturned calls');
 console.log(`interpreter matches gdb: ${P.trace.length} steps, ${m.out.length} writes, exit ${m.halt.exit}`);

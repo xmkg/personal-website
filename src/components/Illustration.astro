@@ -1,0 +1,110 @@
+---
+import '../styles/illustrations.css';
+const { project } = Astro.props;
+const diagrams = {
+  nettsi: ['One TCP flow', ['Predict', 'Eliminate', 'Resume']],
+  netas: ['Double mapping', []],
+  tdslite: ['SQL result set', []],
+} as const;
+const [caption, choices] = diagrams[project as keyof typeof diagrams];
+---
+<figure class="diagram" data-diagram={project} hidden>
+  <figcaption>
+    <strong>{caption}</strong>
+    {choices.length > 0 && <div class="choices" role="group" aria-label={caption}>
+      {choices.map((choice, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{choice}</button>)}
+    </div>}
+    {project === 'netas' && <span>4 KiB read</span>}
+    {project === 'tdslite' && <span>∞ rows</span>}
+  </figcaption>
+
+  {project === 'nettsi' && <div class="classifier" aria-hidden="true">
+    <svg viewBox="0 0 420 146">
+      <g class="flow-lines">
+        <path data-route="predict" d="M77 73H116M230 73H251L301 23H330"/>
+        <path data-route="probe" d="M77 73H116M230 73H330"/>
+        <path data-route="skip" d="M77 73H93L117 107H227L261 73H330"/>
+        <path d="M230 73H251L301 123H330"/>
+      </g>
+      <g class="flow-boxes">
+        <rect x="1" y="55" width="76" height="36"/>
+        <rect x="116" y="55" width="114" height="36"/>
+        {[5,55,105].map(y => <rect x="330" y={y} width="89" height="36"/>)}
+      </g>
+      <circle class="packet-dot" r="4" cx="0" cy="0">
+        <animateMotion begin="indefinite" dur="0.7s" />
+      </circle>
+      <g text-anchor="middle" dominant-baseline="middle">
+        <text x="39" y="74" data-packet>pkt 1</text>
+        <text x="173" y="74" data-dispatch>dispatch</text>
+        <text x="375" y="24" data-http>HTTP</text>
+        <text x="375" y="74" data-tls>TLS</text>
+        <text x="375" y="124">SSH</text>
+        <text x="173" y="129" data-cache>flow → TLS</text>
+      </g>
+    </svg>
+  </div>}
+
+  {project === 'netas' && <div class="ring">
+    <svg viewBox="-5 0 460 158" aria-hidden="true">
+      <defs>
+        <pattern id="unmapped" width="6" height="6" patternUnits="userSpaceOnUse">
+          <path d="M0 6L6 0" stroke="#ff7979"/>
+        </pattern>
+      </defs>
+      <text x="0" y="14">virtual</text>
+      <text x="200" y="14" text-anchor="middle">16 KiB</text>
+      <text x="400" y="14" text-anchor="end">32 KiB</text>
+      {[0,1,2,3,4,5,6,7].map(i => <path class="wire" d={`M${i*50+25} 55L${i%4*50+125} 102`}/>)}
+      <path class="mapping" data-first/>
+      <path class="mapping" data-second/>
+      <rect class="slice" data-virtual y="23" width="50" height="32"/>
+      <rect data-overrun x="400" y="23" height="32" fill="url(#unmapped)" stroke="#ff7979"/>
+      <rect class="slice" data-physical y="102" height="32"/>
+      <rect class="slice" data-wrap x="100" y="102" height="32"/>
+      {Array.from('ABCDABCDABCD').map((letter,i) => (
+        <g transform={`translate(${i < 8 ? i*50 : 100+(i-8)*50} ${i < 8 ? 23 : 102})`}>
+          <rect x="1" width="48" height="32" class="page"/>
+          <text x="25" y="21" text-anchor="middle">{letter}</text>
+        </g>
+      ))}
+      <path class="seam" d="M200 18V63"/>
+      <path class="seam" d="M400 18V63"/>
+      <path class="pointer" data-read d="M-5 63H5L0 55ZM0 55V23"/>
+      <path class="pointer" data-alias d="M-5 94H5L0 102ZM0 102V134"/>
+      <text x="200" y="153" text-anchor="middle" data-offset/>
+    </svg>
+    <label>Read offset <input type="range" min="0" max="32" value="14" /><output>14 KiB</output></label>
+  </div>}
+
+  {project === 'tdslite' && <div class="sql-demo">
+    <div class="sql-sizes">
+      <label>Row size
+        <select data-row-size autocomplete="off">
+          {[16,32,64,128].map(n => <option value={n} selected={n === 64}>{n} B</option>)}
+        </select>
+      </label>
+      <label>Network buffer
+        <select data-capacity autocomplete="off">
+          {[128,256,512,1024].map(n => <option value={n} selected={n === 512}>{n} B</option>)}
+        </select>
+      </label>
+    </div>
+    <div class="sql-path" aria-hidden="true">
+      <span>SQL Server</span><i></i><span data-slots></span><i></i><span>on_row()</span>
+    </div>
+    <div class="sql-memory" aria-hidden="true"></div>
+    <div class="sql-line"><span data-queued></span><span data-batch></span></div>
+    <dl>
+      <div><dt>Rows processed</dt><dd data-rows></dd></div>
+      <div><dt>Bytes received</dt><dd data-received></dd></div>
+      <div><dt>Network buffer</dt><dd data-ram></dd></div>
+    </dl>
+    <div class="sql-controls">
+      <button type="button" data-run>Play</button>
+      <button type="button" data-next>Next row</button>
+      <button type="button" data-reset>Reset</button>
+    </div>
+  </div>}
+  <div class="explain" role="status"></div>
+</figure>

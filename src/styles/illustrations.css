@@ -1,0 +1,85 @@
+.diagram {
+  --ghost:color-mix(in srgb,var(--signal) 30%,var(--bg));
+  --wash:color-mix(in srgb,var(--signal) 8%,var(--bg));
+  container-type:inline-size;
+  margin:24px 0 30px;
+  padding:14px 0;
+  border-block:1px solid var(--line);
+  font:400 13px/1.5 var(--mono);
+  color:var(--muted);
+}
+.diagram figcaption,.diagram .choices,.ring label {
+  display:flex;align-items:center;gap:8px;
+}
+.diagram figcaption{flex-wrap:wrap;justify-content:space-between}
+.diagram strong{color:var(--signal);font-weight:500}
+.diagram .choices{gap:0}
+.diagram button{
+  font:inherit;color:var(--muted);cursor:pointer;background:transparent;
+  padding:6px 10px;border:1px solid var(--line);
+}
+.diagram button+button{margin-left:-1px}
+.diagram button[aria-pressed=true],.diagram button:hover{
+  color:var(--signal);border-color:var(--ghost);background:var(--wash);position:relative;
+}
+.diagram button:focus-visible{position:relative;z-index:1}
+.diagram input{min-width:0;height:32px;accent-color:var(--signal);cursor:pointer;margin:0}
+.diagram .explain{font:400 15px/1.48 var(--sans);color:var(--muted);min-height:3em}
+.diagram svg{display:block;width:100%;overflow:visible}
+.diagram svg text{fill:var(--text);font:400 14px var(--mono)}
+.scrubbing .diagram.ahead:not(:hover,:focus-within){opacity:.6}
+.classifier,.ring{margin:22px auto 16px}
+.classifier{max-width:470px}
+.flow-lines{stroke:var(--ghost);stroke-width:1.5;fill:none}
+.flow-lines [data-route=skip]:not(.selected),.diagram[data-step="0"] [data-cache]{visibility:hidden}
+.flow-lines .selected{stroke:var(--signal);stroke-width:2}
+.flow-boxes{stroke:var(--ghost);fill:var(--wash)}
+.diagram .classifier text{font-size:16px}
+.diagram [data-cache],.diagram [data-packet],.diagram[data-step="0"] [data-http],
+.diagram:not([data-step="0"]) [data-tls]{fill:var(--signal)}
+.diagram:not([data-step="0"]) [data-http],.diagram[data-step="2"] [data-dispatch]{fill:var(--faint)}
+.packet-dot{opacity:0;fill:var(--signal)}
+.packet-dot.moving{opacity:1}
+@media (prefers-reduced-motion:no-preference){
+  .flow-lines .selected{animation:route-in .48s ease-out}
+  @keyframes route-in{from{stroke-dasharray:1 400}to{stroke-dasharray:400 0}}
+}
+.ring{max-width:460px}
+.ring svg{cursor:ew-resize;touch-action:pan-y;user-select:none}
+.ring .wire,.ring .page{stroke:var(--ghost);fill:none}
+.ring .mapping{fill:var(--signal);opacity:.25}
+.ring .slice{fill:var(--signal);fill-opacity:.36}
+.ring .seam{stroke:var(--amber);stroke-dasharray:3 2}
+.ring .pointer{fill:var(--amber);stroke:var(--amber);stroke-width:1.5}
+.ring [data-read].invalid{fill:#ff7979;stroke:#ff7979}
+.ring label{margin-top:12px;gap:14px}
+.ring input{flex:1}
+.ring output{min-width:6ch;text-align:right;color:var(--signal)}
+.sql-demo{margin:22px 0 14px;font-variant-numeric:tabular-nums}
+.sql-sizes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.sql-sizes select{display:block;margin-top:5px;width:100%;font:inherit;color:var(--signal);background:var(--head);border:1px solid var(--ghost);padding:7px;cursor:pointer}
+.sql-path,.sql-line,.sql-demo dl div,.sql-controls{display:flex;align-items:center;justify-content:space-between}
+.sql-path{gap:10px;color:var(--text);font-size:clamp(11px,3.2cqw,14px)}
+.sql-path span:nth-child(3),.sql-line [data-queued],.sql-demo dl div:last-child dd{color:var(--signal)}
+.sql-path i{position:relative;height:1px;flex:1;background:var(--ghost)}
+.sql-path i::after{position:absolute;content:"";right:0;top:-3px;border:solid transparent;border-width:3px 0 3px 5px;border-left-color:var(--signal)}
+.sql-memory{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1px;margin:14px 0 6px}
+.sql-memory i{height:26px;border:1px solid var(--ghost);background:var(--wash)}
+.sql-memory i.occupied{background:repeating-linear-gradient(-45deg,var(--ghost) 0 3px,transparent 3px 6px),var(--wash);border-color:var(--signal)}
+.sql-line{font-size:12px}
+.sql-demo dl{margin:16px 0 8px}
+.sql-demo dl div{gap:4px;flex-wrap:wrap;padding-block:2px}
+.sql-demo dd{margin:0;color:var(--text)}
+.sql-controls{justify-content:flex-start;margin-top:16px}
+.sql-controls [data-run]{min-width:10ch;color:var(--signal);border-color:var(--ghost);background:var(--wash)}
+@media(prefers-reduced-motion:no-preference){
+  .streaming .sql-path i::before{content:"";position:absolute;top:-1px;left:0;width:20%;height:3px;background:var(--signal);animation:sql-flow .65s linear infinite}
+  @keyframes sql-flow{to{left:80%}}
+}
+@container (max-width:400px){
+  .diagram button{padding:9px 8px;font-size:12px}
+  .diagram .explain{min-height:4.5em}
+  .sql-path{gap:5px}
+  .sql-demo dl{font-size:clamp(11px,3.5cqw,13px)}
+}
+@media print{.diagram{display:none}}

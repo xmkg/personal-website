@@ -34,6 +34,7 @@
       this.out = [];               // write(2) calls: {step, fd, addr, len}
       this.halt = null;            // {exit:code} or {sig:'SIGSEGV', pc}
       this.steps = 0;
+      this.frames = [];            // saved return addresses, paired with their stack slots
       for (const [a, v] of init.stack || []) this.write64(BigInt('0x' + a), BigInt('0x' + v));
     }
 
@@ -53,16 +54,21 @@
     write64(a, v) { for (let i = 0; i < 8; i++) this.write8(a + BigInt(i), v >> BigInt(8 * i)); }
     push(v) { this.r[4] = (this.r[4] - 8n) & M64; this.write64(this.r[4], v); }
     pop() { const v = this.read64(this.r[4]); this.r[4] = (this.r[4] + 8n) & M64; return v; }
+    call(ret) {
+      this.push(ret);
+      this.frames.push({ sp: this.r[4], pc: Number(ret) });
+    }
 
     get(i, size) { return size === 64 ? this.r[i] : this.r[i] & 0xffffffffn; }
     set(i, v, size) { this.r[i] = size === 64 ? v & M64 : v & 0xffffffffn; }   // 32-bit writes zero-extend
 
-    flags(res, size, cf = 0n, of = 0n) {
+    flags(res, size, cf = 0n, of = 0n, af = 0n) {
       const m = size === 64 ? M64 : 0xffffffffn;
       res &= m;
       let f = this.fl & ~ARITH;
       if (cf) f |= CF;
       if (of) f |= OF;
+      if (af) f |= 16n;
       if (res === 0n) f |= ZF;
       if ((res >> BigInt(size - 1)) & 1n) f |= SF;
       if (parity(res)) f |= PF;
@@ -73,8 +79,8 @@
       const m = size === 64 ? M64 : 0xffffffffn, top = BigInt(size - 1);
       a &= m; b &= m;
       switch (op) {
-        case 'add': { const r = a + b; return this.flags(r, size, r > m ? 1n : 0n, (~(a ^ b) & (a ^ r)) >> top & 1n); }
-        case 'sub': case 'cmp': { const r = (a - b) & m; return this.flags(r, size, a < b ? 1n : 0n, ((a ^ b) & (a ^ r)) >> top & 1n); }
+        case 'add': { const r = a + b; return this.flags(r, size, r > m ? 1n : 0n, (~(a ^ b) & (a ^ r)) >> top & 1n, (a ^ b ^ r) & 16n); }
+        case 'sub': case 'cmp': { const r = (a - b) & m; return this.flags(r, size, a < b ? 1n : 0n, ((a ^ b) & (a ^ r)) >> top & 1n, (a ^ b ^ r) & 16n); }
         case 'and': case 'test': return this.flags(a & b, size);
         case 'or': return this.flags(a | b, size);
         case 'xor': return this.flags(a ^ b, size);
@@ -124,16 +130,22 @@
           const rm = (m & 7) | B, r = this.alu(op, this.get(rm, size), simm(1), size);
           if (op !== 'cmp') this.set(rm, r, size);
         }
-        else if (b === 0xe8) { const d = simm(4); this.push(p); next = (p + d) & M64; }
+        else if (b === 0xe8) { const d = simm(4); this.call(p); next = (p + d) & M64; }
         else if (b === 0xe9) { const d = simm(4); next = (p + d) & M64; }
         else if (b === 0xeb) { const d = simm(1); next = (p + d) & M64; }
         else if (b >= 0x70 && b <= 0x7f) { const d = simm(1); if (this.cond(b - 0x70)) next = (p + d) & M64; }
-        else if (b === 0xc3) next = this.pop();
+        else if (b === 0xc3) {
+          next = this.pop();
+          while (this.frames.length && this.frames.at(-1).sp < this.r[4]) this.frames.pop();
+        }
         else if (b === 0xcc) throw new Fault('SIGTRAP');
         else if (b === 0x0f) {
           const b2 = fetch();
           if (b2 === 0x05) { this.pc = p; this.syscall(); this.steps++; return !this.halt; }
-          throw new Fault('SIGILL');
+          if (b2 >= 0x40 && b2 <= 0x4f) {
+            const { reg, rm } = modrm();
+            this.set(reg, this.get(this.cond(b2 - 0x40) ? rm : reg, size), size);
+          } else throw new Fault('SIGILL');
         }
         else throw new Fault('SIGILL');
 

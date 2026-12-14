@@ -1,0 +1,12 @@
+{import.meta.env.PROD && <>
+  <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-7V6B0YH5EP"></script>
+  <script is:inline>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-7V6B0YH5EP');
+    document.addEventListener('click', event => {
+      if (event.target.closest?.('a[download][href$=".pdf"]')) gtag('event', 'cv_download');
+    });
+  </script>
+</>}

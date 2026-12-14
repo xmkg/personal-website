@@ -89,12 +89,12 @@ def generate(secs, stamp, build_addr):
     fns = "\n".join(
         ("// nothing calls this one\n" if s["hidden"] else "")
         + "[[gnu::noinline]]\n"
-        + f'void {s["name"]}(){" " * (width - len(s["name"]))} {{ syscall3(SYS_write, STDOUT, {s["name"]}_txt, {s["name"]}_len); }}'
+        + f'void {s["name"]}(){" " * (width - len(s["name"]))} {{ print({s["name"]}_txt, {s["name"]}_len); }}'
         for s in secs
     )
     calls = "\n".join(f"  {s['name']}();" for s in secs if not s["hidden"])
     site = f"""// site.cpp: the program behind mustafagilor.com
-// Each section of the page is one write(2) to stdout.
+// Each section streams its bytes to stdout in small chunks.
 #include "content.hpp"
 
 constexpr long SYS_write = 1;
@@ -111,6 +111,21 @@ constexpr long STDOUT    = 1;
 }}
 
 extern "C" {{
+
+[[gnu::noinline]] void print(const char* data, unsigned long size) {{
+  constexpr unsigned long chunk = 32;
+  while (size) {{
+    const auto count = size < chunk ? size : chunk;
+    const long n = syscall3(SYS_write, STDOUT, data, count);
+    if (n == -4) continue;  // EINTR
+    if (n <= 0) {{
+      syscall3(SYS_exit, 1, nullptr, 0);
+      __builtin_unreachable();
+    }}
+    data += n;
+    size -= n;
+  }}
+}}
 
 {fns}
 
@@ -152,7 +167,7 @@ def run(*cmd, **kw):
 def compile_link():
     flags = ["--target=x86_64-linux-gnu", "-std=c++20", "-O1", "-g", "-ffreestanding", "-fno-exceptions",
              "-fno-rtti", "-fno-pic", "-fno-stack-protector", "-fno-asynchronous-unwind-tables",
-             "-fno-unwind-tables", "-ffunction-sections", "-fno-builtin", "-fdebug-prefix-map=" + str(GEN) + "=."]
+             "-fno-unwind-tables", "-fno-optimize-sibling-calls", "-ffunction-sections", "-fno-builtin", "-fdebug-prefix-map=" + str(GEN) + "=."]
     for f in ("site", "content"):
         run("clang++", *flags, "-c", str(GEN / f"{f}.cpp"), "-o", str(GEN / f"{f}.o"))
     elf = DIST / "site.elf"
@@ -286,7 +301,8 @@ def main():
     }
     # the gdb trace and exit code are only for verify.js; the page computes its own
     full = GEN / "program.verify.json"
-    full.write_text(json.dumps({**prog, "trace": steps, "exit": code}, separators=(",", ":")), encoding="utf-8")
+    stdout = [{"addr": s["addr"], "len": len(s["bytes"])} for s in secs if not s["hidden"]]
+    full.write_text(json.dumps({**prog, "trace": steps, "exit": code, "stdout": stdout}, separators=(",", ":")), encoding="utf-8")
     checked = verify(full)
     (DIST / "program.json").write_text(json.dumps(prog, separators=(",", ":")), encoding="utf-8")
     print(f"site.elf {elf.stat().st_size} bytes, {len(insns)} instructions, {len(steps)} steps, exit {code}")

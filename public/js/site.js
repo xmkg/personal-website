@@ -8,7 +8,7 @@
 
   /* ---------- stdout: wrap words; each knows its byte offset (same normalisation as build.py) ---------- */
   const secs = [...document.querySelectorAll('.sec[data-fn]')].map((el) => {
-    const words = [];
+    const words = [], parts = [];
     let base = 0;
     el.querySelectorAll('[data-out]').forEach((part) => {
       const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
@@ -29,16 +29,17 @@
         }
         node.replaceWith(frag);
       }
-      base += enc.encode(norm).length + 1;   // parts are joined with '\n'
+      const length = enc.encode(norm).length;
+      parts.push({ part, base, length });
+      base += length + 1;   // parts are joined with '\n'
     });
-    return { el, name: el.dataset.fn, at: parseInt(el.dataset.at, 16), words, hidden: el.hasAttribute('data-hidden') };
+    return { el, name: el.dataset.fn, at: parseInt(el.dataset.at, 16), words, parts, hidden: el.hasAttribute('data-hidden') };
   });
   const vis = secs.filter((s) => !s.hidden);
 
   const $ = (id) => document.getElementById(id);
   const codeEl = $('code'), srcEl = $('src'), memEl = $('mem'), memH = $('memh'), stackEl = $('stack');
   const fnEl = $('fn'), srcH = $('srch');
-  const gdbIn = $('gdb'), gdbOut = $('gdbout');
   const regEls = [...document.querySelectorAll('[data-regs]')];
   const toolbar = document.querySelector('.keys');
   new ResizeObserver(() => {
@@ -48,6 +49,8 @@
   function unavailable() {
     root.classList.remove('armed');
   }
+  let beginIntro;
+  if (root.classList.contains('booting')) playLoader(() => beginIntro);
   if (!window.X86) { unavailable(); return; }
   fetch(new URL('program.json', location.href)).then((r) => r.json()).then(boot).catch(unavailable);
 
@@ -58,8 +61,8 @@
     // Match a function's machine code and its output buffer to the same tint.
     const blockAt = new Map(), blockByName = new Map();
     const starts = new Set(), ends = new Set();
-    fns.forEach((fn, i) => {
-      const block = 'block-' + (i % 7);
+    fns.forEach(fn => {
+      const block = 'block-' + fn.name;
       blockByName.set(fn.name, block);
       starts.add(fn.addr); ends.add(fn.end - 1);
       for (let a = fn.addr; a < fn.end; a++) blockAt.set(a, block);
@@ -81,12 +84,10 @@
       if (s) return s.name;
       return a >= 0x7ffffffde000 && a < 0x7ffffffff000 ? '[stack]' : 'unmapped';
     };
-    const cstr = (a) => { const b = []; while (img.get(a)) b.push(img.get(a++)); return dec.decode(new Uint8Array(b)); };
-
     secs.forEach((s) => {
       const d = P.sections.find((x) => x.name === '.' + s.name);
       s.len = d ? d.size - 1 : 0;   // a C string: the NUL is not written
-      s.el.querySelector('.call').innerHTML = `write(1, <i>0x${hx(s.at, 1)}</i>, ${s.len})`;
+      s.el.querySelector('.call').innerHTML = `print(<i>0x${hx(s.at, 1)}</i>, ${s.len})`;
     });
 
     // self-check: every word on the page must be the bytes the program writes
@@ -107,25 +108,43 @@
         li.addEventListener('click', () => toggleBp(i.a));
       }
     }
-    function toggleBp(a, on = !bps.has(a)) { on ? bps.add(a) : bps.delete(a); lines.get(a)?.classList.toggle('brk', on); return on; }
+    function toggleBp(a, on = !bps.has(a)) {
+      on ? bps.add(a) : bps.delete(a);
+      lines.get(a)?.classList.toggle('brk', on);
+      mapBreakpoints();
+      return on;
+    }
     srcEl.innerHTML = P.source.map((t, n) => `<li><span class="n">${String(n + 1).padStart(2)}</span> ${escs(t) || ' '}</li>`).join('');
     const srcLines = [...srcEl.children];
 
     /* ---------- the run, as the interpreter executes it ---------- */
-    const snap = (m) => ({ pc: Number(m.pc), r: m.r.slice(), fl: m.fl, st: m.stack(6), halt: m.halt });
+    const MAX_STEPS = 50000;
+    const snap = (m, previous) => ({
+      pc: Number(m.pc), r: m.r.slice(), fl: m.fl, halt: m.halt,
+      frames: m.frames.slice().reverse(),
+      // The output loop never changes the stack. Share its snapshots across iterations.
+      st: previous?.r[4] === m.r[4] ? previous.st : m.stack(6)
+    });
+    const sectionAt = addr => secs.find(s => addr >= s.at && addr < s.at + s.len);
     let T = [], WR = [];
     function record() {
       const m = new X86.Machine(img, P.init);
       T = [snap(m)];
-      for (;;) { const ok = m.step(); T.push(snap(m)); if (!ok || T.length > 4000) break; }
+      while (!m.halt && m.steps < MAX_STEPS) {
+        m.step();
+        T.push(snap(m, T.at(-1)));
+      }
       WR = m.out;
       let from = 0;
       vis.forEach((s, i) => {
-        const w = WR.find((w) => w.addr === s.at && w.step >= from);
-        s.from = from; s.write = w ? w.step : -1;
-        if (!w) { s.to = from; return; }
-        let to = T.findIndex((t, j) => j > s.write && inFn(t.pc, 'main'));
-        if (i === vis.length - 1 || to < 0) to = T.length;
+        s.chunks = WR.filter(w => w.fd === 1 && sectionAt(w.addr) === s && w.step >= from);
+        s.from = from;
+        s.write = s.chunks[0]?.step ?? -1;
+        s.lastWrite = s.chunks.at(-1)?.step ?? -1;
+        if (!s.chunks.length) { s.to = from; return; }
+        let to = s.lastWrite + 1;
+        while (to < T.length && !inFn(T[to].pc, 'main')) to++;
+        if (i === vis.length - 1) to = T.length;
         s.to = to; from = to;
       });
     }
@@ -134,41 +153,105 @@
     /* ---------- where we are: the reading line, or the debugger ---------- */
     // Word positions are kept relative to the top of stdout, so anything that moves stdout as a whole
     // (bars changing height, the boot overlay) can't shift the reading line against the text.
-    let geo = null;
+    let geo = null, controls = [];
+    let scrollStops = [];
     const outEl = document.querySelector('.out');
     const outTop = () => outEl.getBoundingClientRect().top;
     function measure() {
       const o = outTop(), docH = document.documentElement.scrollHeight - (o + scrollY);
+      controls = [...outEl.querySelectorAll('.bytes,.call,.range,.diagram')].map(el =>
+        ({ el, top: el.getBoundingClientRect().top - o }));
       geo = vis.map((s) => {
-        const tops = s.words.map((w) => w.getBoundingClientRect().top - o);
-        const last = s.words[s.words.length - 1].getBoundingClientRect();
-        return { A: s.el.getBoundingClientRect().top - o, B: tops[0], C: last.bottom - o, tops };
+        // Map each visible line to the byte span it prints. Folded details consume
+        // their hidden bytes at the end of their summary, without adding scroll distance.
+        const rows = [];
+        for (const word of s.words) {
+          const rect = word.getBoundingClientRect();
+          if (!rect.height) continue;
+          const top = rect.top - o;
+          let row = rows.at(-1);
+          if (!row || top >= row.bottom - 1) {
+            row = { top, bottom: rect.bottom - o, first: +word.dataset.b };
+            rows.push(row);
+          }
+          row.last = +word.dataset.b + +word.dataset.l;
+        }
+        const A = s.el.getBoundingClientRect().top - o;
+        return { A, B: rows[0].top, C: rows.at(-1).bottom, rows };
       });
       geo.forEach((g, i) => { g.D = i + 1 < geo.length ? geo[i + 1].A : docH; });
+      // The timeline tracks the viewport, independently of the stdout reveal line.
+      // Match the browser's rounded anchor targets. Near the footer some sections
+      // can't reach the sticky header, so span the remaining rail to the page end.
+      const margin = parseFloat(getComputedStyle(vis[0].el).scrollMarginTop) || 0;
+      const maxScroll = document.documentElement.scrollHeight - innerHeight;
+      scrollStops = geo.map((g, i) => ({
+        page: i ? Math.round(g.A + o + scrollY - margin) : 0, rail: g.A
+      })).filter(stop => stop.page < maxScroll);
+      scrollStops.push({ page: maxScroll, rail: docH });
+      geo.forEach((g, i) => { segments[i].style.flex = `${g.D - g.A} 1 0px`; });
+      mapBreakpoints();
     }
-    const bytesThrough = (s, n) => (n <= 0 ? 0 : Math.min(s.len, +s.words[n - 1].dataset.b + +s.words[n - 1].dataset.l + 1));
+
+    // Scrub the real instructions between successive writes as well as the
+    // buffer within each syscall. No extra machine states are invented.
+    function chunkPosition(s, offset) {
+      const i = s.chunks.findIndex(w => w.addr + w.len > s.at + offset);
+      if (i < 0) return { k: s.lastWrite, q: 1 };
+      const w = s.chunks[i], prev = s.chunks[i - 1];
+      const distance = s.at + offset - w.addr;
+      const setup = prev ? w.len * 0.35 : 0;
+      if (setup && distance < setup) {
+        const steps = w.step - prev.step - 1;
+        return { k: prev.step + 1 + Math.floor(steps * distance / setup), q: 0 };
+      }
+      return { k: w.step, q: (distance - setup) / (w.len - setup) };
+    }
+    const readingFraction = 0.76;
     function fromScroll() {
       if (!geo) measure();
       const h = innerHeight, maxY = document.documentElement.scrollHeight - h;
-      const tail = Math.min(1, Math.max(0, 1 - (maxY - scrollY) / (0.3 * h)));
-      const line = h * (0.7 + 0.3 * tail) + (tail >= 1 ? 1 : 0) - outTop();
+      const tail = Math.max(0, h * (1 - readingFraction) - (maxY - scrollY));
+      // At the top, match the intro's final write regardless of viewport height.
+      // Let the normal reading line catch up on short screens. On tall screens,
+      // gradually release the offset while scrolling through About.
+      const normal = h * readingFraction - outTop();
+      const introEnd = geo[0].C;
+      const ahead = Math.max(0, normal - scrollY - introEnd);
+      const blend = Math.min(1, Math.max(0, scrollY) / Math.max(1, geo[0].D - geo[0].A));
+      const line = Math.max(introEnd, normal - ahead * (1 - blend)) + tail + (scrollY >= maxY ? 1 : 0);
+      for (const { el, top } of controls) el.classList.toggle('ahead', top > line);
       let i = 0; while (i < vis.length - 1 && line >= geo[i + 1].A) i++;
       const s = vis[i], g = geo[i];
       if (s.write < 0) return { k: Math.min(s.from, T.length - 1), q: 0 };
       const span = (a, b, x) => Math.min(1, Math.max(0, (x - a) / Math.max(1, b - a)));
       if (line < g.B) { const n = s.write - s.from; return { k: s.from + Math.min(n - 1, Math.floor(span(g.A, g.B, line) * n)), q: 0 }; }
       if (line < g.C) {
-        let lo = 0, hi = g.tops.length; while (lo < hi) { const m = (lo + hi) >> 1; if (g.tops[m] < line) lo = m + 1; else hi = m; }
-        return { k: s.write, q: bytesThrough(s, lo) / s.len };
+        let lo = 0, hi = g.rows.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (g.rows[mid].top <= line) lo = mid + 1; else hi = mid;
+        }
+        const row = g.rows[lo - 1];
+        const ratio = span(row.top, row.bottom, line);
+        return chunkPosition(s, row.first + ratio * (row.last - row.first));
       }
-      const n = s.to - s.write - 1, f = span(g.C, g.D, line);
+      const n = s.to - s.lastWrite - 1, f = span(g.C, g.D, line);
       if (i === vis.length - 1 && f >= 1) return { k: T.length - 1, q: 1 };
-      return { k: s.write + 1 + Math.min(n - 1, Math.floor(f * n)), q: 1 };
+      return { k: s.lastWrite + 1 + Math.min(n - 1, Math.floor(f * n)), q: 1 };
     }
 
     let live = null;   // {m, prev, trail}: the debugger is driving
+    function pendingWrite(s) {
+      if (s.halt || insnAt.get(s.pc)?.t !== 'syscall' || s.r[0] !== 1n || s.r[7] !== 1n) return null;
+      return { fd: 1, addr: Number(s.r[6]), len: Math.min(Number(s.r[2]), 65536) };
+    }
     function view() {
-      if (live) return { s: snap(live.m), prev: live.prev, trail: live.trail, writes: live.m.out, partial: null };
+      if (live) {
+        const s = snap(live.m), w = pendingWrite(s);
+        return { s, prev: live.prev, trail: live.trail, writes: live.m.out,
+          partial: w ? { w, q: live.progress ?? 0 } : null };
+      }
       const pos = fromScroll(), k = Math.min(pos.k, T.length - 1);
       const w = WR.find((w) => w.step === k);
       return { k, s: T[k], prev: k > 0 ? T[k - 1] : null, trail: [T[k - 1], T[k - 2], T[k - 3]].filter(Boolean),
@@ -177,6 +260,22 @@
 
     /* ---------- stdout: what has been written ---------- */
     const found = new Map();   // hidden sections stay lit once something wrote them
+    let tip = null;
+    let partialWord = null, lastRead = -1;
+    function showPrefix(read) {
+      if (read === lastRead) return;
+      lastRead = read;
+      if (partialWord) partialWord.textContent = partialWord.textContent;
+      partialWord = read > 0 && vis[0].words.find(w =>
+        +w.dataset.b < read && +w.dataset.b + +w.dataset.l > read);
+      if (!partialWord) return;
+      const text = partialWord.textContent;
+      const bytes = enc.encode(text).subarray(0, read - +partialWord.dataset.b);
+      const prefix = document.createElement('span');
+      prefix.className = 'printed-prefix';
+      prefix.textContent = new TextDecoder().decode(bytes, { stream: true });
+      partialWord.replaceChildren(prefix, text.slice(prefix.textContent.length));
+    }
     function drawOut(v) {
       const cov = new Map(secs.map((s) => [s, found.get(s) ? found.get(s).slice() : new Uint8Array(s.len)]));
       const mark = (addr, n) => {
@@ -196,12 +295,33 @@
         const key = c.join('');
         if (s.key === key) continue;
         s.key = key;
+        s.lastWord = null;
         for (const w of s.words) {
           const b = +w.dataset.b, l = +w.dataset.l;
           let lit = true; for (let i = b; i < b + l; i++) if (!c[i]) { lit = false; break; }
           w.classList.toggle('wr', lit);
+          if (lit) s.lastWord = w;
         }
       }
+      const last = vis.findLast(s => s.lastWord)?.lastWord;
+      if (live) {
+        // Diagrams and controls have no output bytes. Reveal them as stdout passes them.
+        for (const { el } of controls) {
+          el.classList.toggle('ahead', !last || Boolean(last.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+        }
+      }
+      const edge = !runTimer && !v.s.halt && live?.progress == null && !live?.feedback?.write ? last : null;
+      if (edge !== tip) {
+        tip?.classList.remove('tip');
+        tip = edge || null;
+        tip?.classList.add('tip');
+      }
+      outEl.classList.toggle('scrubbing', !v.s.halt);
+      outEl.classList.toggle('exited', v.s.halt?.exit === 0);
+      const opening = Boolean(live?.opening && live.until);
+      outEl.classList.toggle('opening', opening);
+      outEl.classList.toggle('intro-paused', Boolean(live?.opening && !opening));
+      showPrefix(opening ? cov.get(vis[0]).indexOf(0) : -1);
     }
     // words show what is in memory now, so patched bytes change the page
     function syncWords() {
@@ -224,7 +344,7 @@
         const previous = live?.feedback && v.prev ? hx(regOf(v.prev, n), 16) : value;
         const digits = value === previous ? value : Array.from(value, (digit, i) =>
           digit === previous[i] ? digit : `<span class="ch">${digit}</span>`).join('');
-        return `<span class="k">${n.padEnd(3)}</span> ${digits}`;
+        return `<span data-reg="${n}"><span class="k">${n.padEnd(3)}</span> ${digits}</span>`;
       };
       let t = '';
       for (let r = 0; r < 8; r++) t += cell(DISPLAY[r]) + '   ' + cell(DISPLAY[r + 8]) + '\n';
@@ -234,18 +354,55 @@
     function drawStack(v) {
       stackEl.innerHTML = v.s.st.map(([a, val]) => {
         const s = symbolize(Number(val));
-        return `<span class="o">${hx(a, 12)}</span> ${hx(val, 16)}${s ? ` <span class="s">${s}</span>` : ''}`;
+        return `<span class="o">${hx(a, 12)}</span> <span data-slot="${a}">${hx(val, 16)}</span>${s ? ` <span class="s ${blockAt.get(Number(val))}">${s}</span>` : ''}`;
       }).join('\n');
     }
-    let memSel = null, memBase = 0, nib = null, hover = null;
+    function framePCs(s) { return [s.pc, ...s.frames.map(f => f.pc)]; }
+    function drawFrames(s) {
+      const frames = $('frames');
+      $('frame-sp').textContent = 'rsp 0x' + hx(s.r[4], 12);
+      const pcs = framePCs(s);
+      const signature = pcs.map(pc => fnAt(pc)?.name).join('/');
+      const changed = frames.dataset.path !== signature;
+      frames.dataset.path = signature;
+      frames.innerHTML = pcs.map((pc, i) =>
+        `<span class="o">#${i}  0x${hx(pc, 6)}</span>  <span class="s ${blockAt.get(pc) || ''}">${fnAt(pc)?.name ?? '??'}()</span>`).join('\n');
+      if (changed && live && !reduce) frames.animate([
+        { opacity: .6, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }
+      ], { duration: 145 });
+    }
+
+    // A syscall is atomic in the interpreter. Only its presentation has intermediate positions.
+    function outputPosition(v) {
+      const write = v.partial?.w ?? live?.feedback?.write;
+      const sec = write ? sectionAt(write.addr) :
+        framePCs(v.s).map(pc => secs.find(x => inFn(pc, x.name))).find(Boolean);
+      if (!sec) return null;
+      const chunk = write ?? v.writes.findLast(w => sectionAt(w.addr) === sec);
+      const count = chunk ? Math.round(chunk.len * (v.partial?.q ?? 1)) : 0;
+      const read = chunk ? chunk.addr + count - sec.at : 0;
+      return { sec, chunk, read };
+    }
+    let currentWord = null;
+    function drawStream(pos) {
+      const stream = $('stream');
+      const sec = pos?.sec;
+      stream.textContent = sec ? `stdout  ${sec.name}  ${pos.read} / ${sec.len} B` : 'stdout  —';
+      stream.style.setProperty('--done', (sec ? 100 * pos.read / sec.len : 0) + '%');
+      const word = live && pos?.chunk && (live.progress != null || live.feedback?.write)
+        ? sec.words.find(w => +w.dataset.b + +w.dataset.l >= pos.read) : null;
+      if (word !== currentWord) {
+        currentWord?.classList.remove('printing');
+        word?.classList.add('printing');
+        currentWord = word;
+      }
+    }
+    let memSel = null, memBase = 0, nib = null, selection = null;
+    const memoryRows = () => Math.max(6, Math.floor((memEl.clientHeight - 16) / 19) || 14);
     function drawMem(base, o) {
       memBase = base;
-      const rows = Math.max(6, Math.floor((memEl.clientHeight - 16) / 19) || 14);
+      const rows = memoryRows();
       const feedback = live?.feedback;
-      const write = feedback?.write;
-      const first = write ? Math.max(base, write.addr) : 0;
-      const last = write ? Math.min(base + rows * 8, write.addr + write.len) : 0;
-      const elapsed = feedback ? performance.now() - feedback.time : 0;
       let t = '';
       for (let r = 0; r < rows; r++) {
         const a = base + r * 8;
@@ -258,21 +415,16 @@
           if (starts.has(ad)) cls += ' block-start';
           if (ends.has(ad)) cls += ' block-end';
           if (feedback?.entered && starts.has(ad) && block === blockByName.get(feedback.entered)) cls += ' entered';
-          let timing = '';
-          if (ad >= first && ad < last && ad !== memSel) {
-            cls += ' write-byte';
-            const delay = 65 + 145 * (ad - first) / (last - first) - elapsed;
-            timing = ` style="animation-delay:${delay.toFixed(0)}ms"`;
-          }
+          if (o.pulse && ad >= o.pulse[0] && ad < o.pulse[1]) cls += ' pulse';
           if (ad === memSel) cls += ' sel';
-          else if (o.on && ad >= o.on[0] && ad < o.on[1]) cls += ' on';
+          else if (o.selected?.some(r => ad >= r.start && ad < r.end)) cls += ' on';
           else if (o.pc && ad >= o.pc[0] && ad < o.pc[1]) cls += ' pc';
           else if (o.heat && o.heat.has(ad)) cls += ' h' + o.heat.get(ad);
           else if (o.rd && ad >= o.rd[0] && ad < o.rd[1]) cls += ' rd';
           else cls += ad >= text.addr && ad < text.addr + text.size ? ' c' : b === 0 ? ' z' : b >= 0x80 ? ' hi' : b >= 0x20 && b < 0x7f ? ' t' : '';
           if (orig.get(ad) !== b) cls += ' pt';
-          h += `<span class="${cls}" data-a="${ad}"${timing}> ${hx(b, 2)}</span>`;
-          s += `<span class="${cls}" data-a="${ad}"${timing}>${b >= 0x20 && b < 0x7f ? esc(String.fromCharCode(b)) : '.'}</span>`;
+          h += `<span class="${cls}" data-a="${ad}"> ${hx(b, 2)}</span>`;
+          s += `<span class="${cls}" data-a="${ad}">${b >= 0x20 && b < 0x7f ? esc(String.fromCharCode(b)) : '.'}</span>`;
         }
         t += `<span class="o">${hx(a, 6)}</span>${h}  ${s}\n`;
       }
@@ -280,22 +432,25 @@
     }
     const insnLen = (pc) => (insnAt.get(pc) ? insnAt.get(pc).b.length / 2 : 1);
 
+    const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
     /* ---------- draw ---------- */
-    let activeTrace = null;
-    let writeTrace = null;
     const announcement = $('execution-status');
     const hasMemoryPane = matchMedia('(min-width:900px)');
     const hasSourcePane = matchMedia('(min-width:1240px)');
+    const grid = document.querySelector('.grid');
+    let activeSection;
     let lastPc = -1, queued = false;
     function draw() {
       queued = false;
       const v = view(), s = v.s;
       drawOut(v);
-      if (live?.outputToReveal) {
-        const section = live.outputToReveal;
-        live.outputToReveal = null;
-        if (!section.el.hidden) ownScroll(() => section.el.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth', block: 'start' }));
+      const pos = outputPosition(v);
+      if (activeSection !== pos?.sec) {
+        activeSection = pos?.sec;
+        grid.style.setProperty('--active-signal', activeSection?.accent || 'var(--cyan)');
       }
+      drawStream(pos);
+      drawTimeline(v, pos);
       if (hasSourcePane.matches && s.pc !== lastPc) {
         lines.forEach((li) => li.classList.remove('cur'));
         const li = lines.get(s.pc);
@@ -307,76 +462,53 @@
         lastPc = s.pc;
       }
       const status = s.halt ? (s.halt.sig ? `killed by ${s.halt.sig}` : `exited ${s.halt.exit}`) : live && !runTimer ? 'stopped' : 'running';
+      if (v.s.pc !== v.prev?.pc) $('toolbar-pc').textContent = '0x' + hx(s.pc, 6);
       const position = symbolize(s.pc) || '0x' + hx(s.pc, 6);
       const message = live && status !== 'running' ? status + ' · ' + position : '';
       if (announcement.textContent !== message) announcement.textContent = message;
-      if (activeTrace) {
-        const instruction = insnAt.get(s.pc);
-        const ln = instruction?.l;
-        activeTrace.querySelector('.instruction').textContent = s.halt ? status :
-          [live?.feedback?.write && v.prev && `0x${hx(v.prev.pc, 6)}  syscall → stdout`,
-           ln && `site.cpp:${ln}  ${P.source[ln - 1].trim()}`,
-           `0x${hx(s.pc, 6)}  ${instruction?.t || position}`].filter(Boolean).join('\n');
-        activeTrace.querySelector('button').disabled = Boolean(s.halt);
-        if (writeTrace) {
-          const { section, paragraph, start, length } = writeTrace;
-          const written = v.writes.find((w) => w.fd === 1 && w.addr <= start && w.addr + w.len >= start + length);
-          const bytes = Uint8Array.from({ length }, (_, i) => img.get(start + i));
-          const sample = bytes.slice(0, 16);
-          const preview = `0x${hx(start, 6)}  ${Array.from(sample, b => hx(b, 2)).join(' ')}\n${dec.decode(sample)}`;
-          const buffer = activeTrace.querySelector('.buffer-preview');
-          if (buffer.textContent !== preview) buffer.textContent = preview;
-          paragraph.classList.toggle('write-output', Boolean(written));
-          const result = activeTrace.querySelector('.write-result');
-          const output = written ? `stdout · ${written.len} bytes\n${dec.decode(bytes)}` :
-            `write(1, 0x${hx(section.at, 6)}, ${section.len}) · buffer excerpt`;
-          if (result.textContent !== output) result.textContent = output;
-        }
-      }
-
-      // memory: an edit in progress, a hovered word, the buffer being written, or the code around rip
       if (!hasMemoryPane.matches) return;
       drawRegs(v, regEls[hasSourcePane.matches ? 0 : 1]);
+      drawFrames(s);
       if (hasSourcePane.matches) drawStack(v);
       const heat = new Map();
       v.trail.forEach((t, i) => { for (let a = t.pc; a < t.pc + insnLen(t.pc); a++) if (!heat.has(a)) heat.set(a, i + 1); });
-      const sec = secs.find((x) => inFn(s.pc, x.name));
       if (memSel !== null) {
         memH.textContent = `0x${hx(memSel, 1)} · ${region(memSel)}${nib !== null ? ` · ${hx(nib, 1)}_` : ''}`;
         drawMem(memBase, { heat });
-      } else if (writeTrace) {
-        const { section, start, length } = writeTrace;
-        memH.textContent = `0x${hx(start, 6)} · ${section.name}`;
-        drawMem(start & ~7, { on: [start, start + length] });
-      } else if (hover) {
-        memH.textContent = `0x${hx(hover.a, 1)} · ${hover.s.name}`;
-        drawMem(Math.max(hover.s.at, (hover.a - 24) & ~7), { on: [hover.a, hover.a + hover.l] });
-      } else if (sec && !s.halt) {
-        const done = v.writes.some((w) => w.addr === sec.at);
-        const read = v.partial && v.partial.w.addr === sec.at ? Math.round(v.partial.q * sec.len) : done ? sec.len : 0;
+      } else if (selection) {
+        const { ranges, backwards } = selection;
+        const first = ranges[0], last = ranges.at(-1);
+        const length = memoryRows() * 8;
+        const aligned = first.start & ~7;
+        const fits = last.end <= aligned + length;
+        const focus = fits || backwards ? first.start : last.end - 1;
+        let base = memBase;
+        // Leave the viewport still whenever the selected bytes already fit.
+        if (first.start < base || last.end > base + length) {
+          base = fits
+            ? Math.max((last.end - length + 7) & ~7, aligned - 24, first.section.at)
+            : backwards ? aligned : (focus & ~7) - length + 8;
+        }
+        const section = fits || backwards ? first.section : last.section;
+        memH.textContent = `0x${hx(focus, 1)} · ${section.name} · ${selection.bytes} B`;
+        drawMem(base, { selected: ranges });
+      } else if (pos && !s.halt) {
+        const { sec, read, chunk } = pos;
+        const cursor = sec.at + read;
         const hot = new Map();
-        for (let a = Math.max(0, read - 12); a < read; a++) hot.set(sec.at + a, a >= read - 4 ? 1 : a >= read - 8 ? 2 : 3);
-        memH.textContent = `0x${hx(sec.at, 1)} · ${sec.name}`;
-        drawMem(Math.max(sec.at, (sec.at + read - 40) & ~7), { rd: [sec.at, sec.at + read], heat: hot, pc: v.partial ? [sec.at + read, sec.at + read + 1] : null });
+        for (let a = Math.max(sec.at, cursor - 12); a < cursor; a++) hot.set(a, a >= cursor - 4 ? 1 : a >= cursor - 8 ? 2 : 3);
+        const base = chunk?.addr ?? sec.at;
+        memH.textContent = `0x${hx(base, 1)} · ${sec.name}`;
+        drawMem(Math.max(sec.at, (base - 8) & ~7), { rd: [sec.at, cursor], heat: hot,
+          pc: v.partial ? [cursor, cursor + 1] : null,
+          pulse: live?.progress != null && chunk ? [Math.max(chunk.addr, cursor - 4), cursor] : null });
       } else {
         memH.textContent = `0x${hx(s.pc, 1)} · ${region(s.pc)}`;
         drawMem(Math.max(0x400000, (s.pc - 24) & ~7), { pc: s.halt ? null : [s.pc, s.pc + insnLen(s.pc)], heat });
       }
     }
     const req = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
-    // Scrolling the page is reading: any scroll the reader makes hands the panels back to the
-    // reading line, whatever caused it (wheel, scrollbar, keys, anchors). Scrolls the debugger makes
-    // itself, to follow stdout, are marked so they don't.
-    let ownScrollUntil = 0;
-    const ownScroll = (go) => { ownScrollUntil = performance.now() + (reduce ? 150 : 1200); go(); };
-    addEventListener('scrollend', () => { ownScrollUntil = 0; });
-    // the reader taking over (scrollbar drag, keys, wheel, touch) ends the debugger's scroll at once
-    for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart'])
-      addEventListener(type, () => { ownScrollUntil = 0; }, { passive: true, capture: true });
-    addEventListener('scroll', () => {
-      if (live && performance.now() > ownScrollUntil) release(true);
-      req();
-    }, { passive: true });
+    addEventListener('scroll', () => { release(); req(); }, { passive: true });
     addEventListener('resize', () => { geo = null; lastPc = -1; req(); });
     // anything that changes the height of stdout (fonts, open details, revealed sections) moves the words
     new ResizeObserver(() => { geo = null; req(); }).observe(outEl);
@@ -384,102 +516,201 @@
 
     /* ---------- the debugger ---------- */
     let runTimer = null;
-    const stopRun = () => { clearTimeout(runTimer); runTimer = null; };
-    // An open trace panel keeps the debugger while it is on screen; scrolling it away closes it.
-    function release(byReader = false) {
+    function release() {
       if (!live) return;
-      if (activeTrace) {
-        if (!byReader) return;
-        const r = activeTrace.getBoundingClientRect();
-        if (r.bottom > 0 && r.top < innerHeight) return;
-        activeTrace.open = false;   // its toggle handler releases
-        return;
-      }
-      live = null; stopRun(); lastPc = -1; req();
+      clearTimeout(runTimer);
+      runTimer = null;
+      live = null;
+      lastPc = -1;
+      req();
     }
-    addEventListener('wheel', () => release(true), { passive: true });
-    addEventListener('touchmove', () => release(true), { passive: true });
+    addEventListener('wheel', () => release(), { passive: true });
+    addEventListener('touchmove', () => release(), { passive: true });
 
-    function machineAt(k) { const m = new X86.Machine(img, P.init); for (let i = 0; i < k; i++) m.step(); return m; }
-    function goLive() {
-      if (live) return;
-      const v = view();
-      live = { m: machineAt(v.k), prev: null, trail: [] };
-    }
     let feedbackTimer = null;
-    function stepFeedback(before, write) {
-      const machine = live;
-      const next = fnAt(Number(machine.m.pc));
-      machine.feedback = { time: performance.now(), write,
-        entered: next && next !== fnAt(before.pc) ? next.name : null };
-      clearTimeout(feedbackTimer);
-      feedbackTimer = setTimeout(() => { machine.feedback = null; req(); }, 560);
-      if (!write || write.fd !== 1) return;
-      const section = secs.find((s) => write.addr >= s.at && write.addr < s.at + s.len);
-      if (!section) return;
-      const preview = activeTrace?.querySelector('.buffer-preview');
-      const tint = getComputedStyle(section.el).getPropertyValue('--signal').trim() || 'var(--amber)';
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function light(el, delay, duration) {
-        if (!el) return;
-        const lit = { backgroundColor: tint, color: 'var(--bg)' };
-        const rest = getComputedStyle(el);
-        const frames = still ? [lit, lit] : [lit, { backgroundColor: rest.backgroundColor, color: rest.color }];
-        el.animate(frames, { delay: still ? 0 : delay, duration: still ? 500 : duration, easing: 'ease-out' });
-      }
-      light(lines.get(before.pc), 0, 230);
-      light(activeTrace?.querySelector('.instruction'), 0, 230);
-      if (preview && writeTrace?.section === section) {
-        if (still) light(preview, 0, 500);
-        else {
-          const band = `linear-gradient(100deg, transparent 38%, color-mix(in srgb, ${tint} 38%, transparent) 50%, transparent 62%)`;
-          preview.animate(['100% 0', '0% 0'].map(backgroundPosition => ({
-            backgroundImage: band, backgroundSize: '300% 100%', backgroundPosition
-          })), { delay: 65, duration: 300, easing: 'ease-out' });
-        }
-      }
-      const paragraph = writeTrace?.section === section ? writeTrace.paragraph :
-        section.el.querySelector('p[data-out]:not(.note,.tag,.range)') || section.el.querySelector('[data-out]');
-      const words = paragraph?.querySelectorAll('.w');
-      if (words?.length) {
-        const top = words[0].offsetTop;
-        for (const word of words) {
-          if (word.offsetTop !== top) break;
-          light(word, 200, 350);
-        }
-      }
-    }
-    function liveStep(manual = false) {
+    function liveStep() {
       const m = live.m, before = snap(m), n = m.out.length;
       const ok = m.step();
       live.prev = before; live.trail = [before, ...live.trail].slice(0, 3);
       const write = m.out[n];
-      if (manual) stepFeedback(before, write);
-      else live.feedback = null;
-      // Inline stepping keeps the controls in view. Continuous execution follows stdout.
-      if (write && (!manual || !activeTrace)) {
-        const section = secs.find((s) => write.addr >= s.at && write.addr < s.at + s.len);
-        if (section) live.outputToReveal = section;
-      }
+      if (write) {
+        const machine = live, next = fnAt(Number(m.pc));
+        machine.feedback = { write, entered: next && next !== fnAt(before.pc) ? next.name : null };
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => { machine.feedback = null; req(); }, 560);
+      } else live.feedback = null;
       return ok;
     }
-    function stepi(n = 1) { stopRun(); goLive(); for (let i = 0; i < n && liveStep(true); i++); req(); }
-    function cont(until) {
-      stopRun(); goLive();
+    function runIntro(until) {
+      let speed = 2;
       let count = 0;
-      const tick = () => {
-        runTimer = null;
-        const running = liveStep();
+      const schedule = ms => {
+        runTimer = setTimeout(tick, ms / speed);
         req();
-        if (!running || ++count > 5000) return;
-        const pc = Number(live.m.pc);
-        if (bps.has(pc) || (until && until())) return;
-        runTimer = setTimeout(tick, reduce ? 0 : 90);
+      };
+      const tick = () => {
+        // Batch loop bookkeeping, but check every instruction for breakpoints.
+        for (let i = 0; i < (reduce ? 256 : 32); i++) {
+          const m = live.m, pc = Number(m.pc);
+          // Display the call site or saved return address before it leaves the pane.
+          if (i && motion.matches && /^(call|ret)\b/.test(insnAt.get(pc)?.t)) {
+            return schedule(85);
+          }
+          if (!reduce && insnAt.get(pc)?.t === 'syscall' && m.r[0] === 1n && m.r[7] === 1n) {
+            const len = Math.max(1, Number(m.r[2]));
+            if ((live.progress ?? 0) < 1 && len <= 32) {
+              const offset = Math.round((live.progress ?? 0) * len);
+              const read = Number(m.r[6]) - vis[0].at + offset;
+              if (read === live.taglineEnd) speed = 16;
+              // Batch the body at high speed to avoid the browser's minimum timer delay.
+              const bytes = Math.min(len - offset, speed / 2);
+              live.progress = (offset + bytes) / len;
+              return schedule(bytes * live.introDelay(read + bytes));
+            }
+          }
+          live.progress = null;
+          const running = liveStep();
+          const next = Number(m.pc);
+          if (!running || ++count >= MAX_STEPS || bps.has(next) || (until && until())) {
+            live.until = null; runTimer = null; req(); return;
+          }
+          if (!reduce && (live.feedback?.write || fnAt(pc) !== fnAt(next))) {
+            return schedule(live.feedback?.write ? 75 : 180);
+          }
+        }
+        schedule(0);
       };
       tick();
     }
-    function restart() { stopRun(); live = { m: new X86.Machine(img, P.init), prev: null, trail: [] }; ownScroll(() => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })); lastPc = -1; req(); }
-    function fresh() { goLive(); if (live.m.halt) live = { m: new X86.Machine(img, P.init), prev: null, trail: [] }; }
+    /* ---------- execution timeline ---------- */
+    const timeline = document.querySelector('.timeline');
+    const track = timeline.querySelector('.timeline-track');
+    const marker = timeline.querySelector('.timeline-pc');
+    const stops = timeline.querySelector('.timeline-stops');
+    const hint = timeline.querySelector('.timeline-hint');
+    for (const button of timeline.querySelectorAll('[data-jump]')) {
+      button.addEventListener('click', () => {
+        release();
+        hint.hidden = true;
+        const top = button.dataset.jump === 'top' ? 0 : document.documentElement.scrollHeight;
+        scrollTo({ top, behavior: reduce ? 'instant' : 'smooth' });
+        req();
+      });
+    }
+    const segments = vis.map((section, i) => {
+      const link = document.createElement('a');
+      const name = section.name;
+      link.href = '#' + name;
+      link.draggable = false;
+      link.textContent = name;
+      link.classList.add(blockByName.get(name));
+      link.setAttribute('aria-label', `${name}() at 0x${hx(fnByName(name).addr, 6)}`);
+      link.addEventListener('focus', () => preview(i));
+      link.addEventListener('blur', () => { hint.hidden = true; });
+      link.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (dragged && e.detail) return;
+        release();
+        if (i === 0) scrollTo({ top: 0, behavior: 'instant' });
+        else section.el.scrollIntoView({ block: 'start', behavior: 'instant' });
+        req();
+      });
+      track.append(link);
+      return link;
+    });
+    timeline.hidden = false;
+    const mapHeight = () => geo.at(-1).D - geo[0].A;
+    function timelinePosition(value, from, to) {
+      const index = scrollStops.findLastIndex(stop => stop[from] <= value);
+      if (index < 0) return scrollStops[0][to];
+      const a = scrollStops[index], b = scrollStops[index + 1];
+      if (!b) return a[to];
+      return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
+    }
+    const percentage = y => 100 * Math.max(0, Math.min(1, (y - geo[0].A) / mapHeight())) + '%';
+    function mapBreakpoints() {
+      if (!geo) return;
+      stops.replaceChildren();
+      if (!bps.size) return;
+      // A shared print-loop breakpoint can fire hundreds of times. Mark its
+      // first hit per section so the rest of the rail stays legible.
+      vis.forEach((section, i) => {
+        const hit = new Set();
+        for (let k = section.from; k < section.to; k++) {
+          const pc = T[k].pc;
+          if (!bps.has(pc) || hit.has(pc)) continue;
+          hit.add(pc);
+          const dot = document.createElement('i');
+          dot.style.top = percentage(stepY(i, k));
+          stops.append(dot);
+        }
+      });
+    }
+    function stepY(i, k, bytes) {
+      const g = geo[i], s = vis[i];
+      if (k < s.write) return g.A + (g.B - g.A) * (k - s.from) / Math.max(1, s.write - s.from);
+      if (k > s.lastWrite) return g.C + (g.D - g.C) * (k - s.lastWrite) / Math.max(1, s.to - s.lastWrite);
+      const offset = bytes ?? (s.chunks.find(w => w.step >= k)?.addr ?? s.at) - s.at;
+      const row = g.rows.findLast(r => r.first <= offset) ?? g.rows[0];
+      const fraction = Math.max(0, Math.min(1, (offset - row.first) / (row.last - row.first)));
+      return row.top + fraction * (row.bottom - row.top);
+    }
+    let current = -1, dragged = false, dragStart = null;
+    function drawTimeline(v, pos) {
+      if (!geo) measure();
+      let y = timelinePosition(scrollY, 'page', 'rail');
+      if (live && (!live.opening || runTimer)) {
+        const k = live.m.steps;
+        let i = pos ? vis.indexOf(pos.sec) : vis.findIndex(s => k < s.to);
+        if (i < 0) i = vis.length - 1;
+        y = v.s.halt?.exit === 0 ? geo.at(-1).D : stepY(i, k, pos?.read);
+      }
+      marker.style.top = percentage(y);
+      const next = Math.max(0, geo.findLastIndex(g => g.A <= y));
+      if (current !== next) {
+        segments[current]?.removeAttribute('aria-current');
+        current = next;
+        segments[current].setAttribute('aria-current', 'location');
+      }
+    }
+    function preview(i, y) {
+      const name = vis[i].name;
+      hint.textContent = `${name}()  0x${hx(fnByName(name).addr, 6)}`;
+      hint.style.top = (y ?? segments[i].offsetTop + segments[i].offsetHeight / 2) + 'px';
+      hint.hidden = false;
+    }
+    function scrub(e) {
+      if (!geo) measure();
+      const rect = track.getBoundingClientRect();
+      const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const line = geo[0].A + y / rect.height * mapHeight();
+      preview(Math.max(0, geo.findLastIndex(g => g.A <= line)), y);
+      if (!dragStart || dragStart.id !== e.pointerId) return;
+      if (!dragged && Math.abs(e.clientY - dragStart.y) < 4) return;
+      dragged = true;
+      scrollTo({ top: timelinePosition(line, 'rail', 'page'), behavior: 'instant' });
+    }
+    track.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !e.isPrimary || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      dragged = false;
+      dragStart = { id: e.pointerId, y: e.clientY };
+      e.target.setPointerCapture(e.pointerId);
+      release();
+      scrub(e);
+    });
+    track.addEventListener('pointermove', scrub);
+    track.addEventListener('pointerleave', () => { if (!dragStart) hint.hidden = true; });
+    track.addEventListener('lostpointercapture', () => { dragStart = null; hint.hidden = true; });
+    track.addEventListener('keydown', e => {
+      dragged = false;
+      if (e.key === 'Escape') hint.hidden = true;
+      const i = segments.indexOf(e.target);
+      const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: segments.length - 1 }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      segments[next]?.focus({ preventScroll: true });
+    });
 
     /* ---------- editing memory ---------- */
     function poke(a, v) {
@@ -507,22 +738,57 @@
       return false;
     }
     function keepSelVisible() {
-      const rows = Math.max(6, Math.floor((memEl.clientHeight - 16) / 19) || 14);
+      const rows = memoryRows();
       if (memSel < memBase) memBase = memSel & ~7;
       if (memSel >= memBase + rows * 8) memBase = (memSel & ~7) - (rows - 1) * 8;
     }
 
-    /* ---------- hover: a word ↔ its bytes ---------- */
+    // DOM selections use UTF-16 offsets. Convert each endpoint to a byte offset
+    // using the same whitespace normalization as the executable's output.
+    function selectedOutput() {
+      const sel = document.getSelection();
+      if (!sel?.rangeCount || sel.isCollapsed) return null;
+      const range = sel.getRangeAt(0);
+      if (!range.intersectsNode(outEl)) return null;
+      const ranges = [];
+      for (const section of secs) {
+        if (section.el.hidden || !range.intersectsNode(section.el)) continue;
+        for (const { part, base, length } of section.parts) {
+          if (!range.intersectsNode(part) || !part.getClientRects().length) continue;
+          const offset = (node, index, fallback) => {
+            if (!part.contains(node)) return fallback;
+            const prefix = document.createRange();
+            prefix.selectNodeContents(part);
+            prefix.setEnd(node, index);
+            const text = prefix.toString().trimStart().replace(/\s+/g, ' ');
+            return Math.min(length, enc.encode(text).length);
+          };
+          const start = section.at + base + offset(range.startContainer, range.startOffset, 0);
+          const end = section.at + base + offset(range.endContainer, range.endOffset, length);
+          if (end <= start) continue;
+          const previous = ranges.at(-1);
+          // Include the newline between consecutive selected paragraphs.
+          if (previous?.section === section && previous.end + 1 === start) previous.end = end;
+          else ranges.push({ section, start, end });
+        }
+      }
+      if (!ranges.length) return null;
+      const backwards = sel.anchorNode === range.endContainer && sel.anchorOffset === range.endOffset;
+      const bytes = ranges.reduce((n, r) => n + r.end - r.start, 0);
+      return { ranges, backwards, bytes };
+    }
+    document.addEventListener('selectionchange', () => {
+      const next = selectedOutput();
+      if (!next && !selection) return;
+      selection = next;
+      req();
+    });
+
     secs.forEach((s) => {
-      s.el.addEventListener('mouseover', (e) => {
-        const w = e.target.closest('.w'); if (!w) return;
-        s.words.forEach((x) => x.classList.remove('on')); w.classList.add('on');
-        hover = { s, a: s.at + +w.dataset.b, l: +w.dataset.l }; req();
-      });
-      s.el.addEventListener('mouseleave', () => { s.words.forEach((x) => x.classList.remove('on')); hover = null; req(); });
       const d = document.createElement('pre'); d.className = 'idump';
       const block = blockByName.get(s.name);
-      if (block) s.el.style.setProperty('--signal', `var(--signal-${block})`);
+      if (block) s.el.classList.add(block);
+      s.accent = getComputedStyle(s.el).getPropertyValue('--signal').trim();
       let t = '';
       for (let i = 0; i < s.len; i += 16) {
         let row = ''; for (let j = i; j < Math.min(i + 16, s.len); j++) row += hx(img.get(s.at + j), 2) + ' ';
@@ -547,189 +813,46 @@
     });
     memEl.addEventListener('mouseleave', () => document.querySelectorAll('.w.on').forEach((w) => w.classList.remove('on')));
 
-    /* ---------- (gdb) ---------- */
-    const hist = []; let hi = 0, nbp = 0, nval = 0;
-    const say = (t) => { gdbOut.textContent = t; gdbOut.hidden = !t; };
-    const cur = () => view().s;
-    function value(x) {
-      x = x.trim().replace(/\(\)$/, '');
-      let m;
-      if ((m = x.match(/^\$(\w+)$/))) { const n = m[1] === 'pc' ? 'rip' : m[1]; if (n === 'rip' || n in X86.NUM) return regOf(cur(), n); throw new Error(`No symbol "${m[1]}" in current context.`); }
-      if ((m = x.match(/^(\w+)\s*\+\s*(\S+)$/)) && fnByName(m[1])) return BigInt(fnByName(m[1]).addr) + value(m[2]);
-      if (fnByName(x)) return BigInt(fnByName(x).addr);
-      if (/^0x[0-9a-f]+$/i.test(x)) return BigInt(x);
-      if (/^-?\d+$/.test(x)) return BigInt(x);
-      throw new Error(`No symbol "${x}" in current context.`);
-    }
-    const where = (a) => { const s = symbolize(a); return s ? ` <${s}>` : ''; };
-    const COMMANDS = {
-      help: () => ['stepi [n]       step one instruction (s)', 'continue        run to a breakpoint or exit (c)', 'run             start again from _start (r)',
-        'break LOC       set a breakpoint, e.g. break tdslite', 'delete [LOC]    remove breakpoints', 'jump LOC        continue at LOC',
-        'call FUNC       call a function and come back', 'x/Nx ADDR       examine bytes; x/s ADDR for a string',
-        'print EXPR      print a register or symbol', 'set $REG = V    change a register; set *ADDR = V patches a byte',
-        'info registers  info breakpoints  backtrace  disassemble [FUNC]  list', 'click a byte in memory to edit it'].join('\n'),
-      stepi: (a) => { stepi(a ? Number(value(a)) : 1); return ''; },
-      continue: () => { if (live && live.m.halt) return 'The program is not being run.'; cont(); return ''; },
-      run: () => { restart(); cont(); return 'Starting program: site.elf'; },
-      break: (a) => {
-        const at = a ? Number(value(a)) : cur().pc, i = insnAt.get(at);
-        if (!i) return `Cannot set a breakpoint at 0x${hx(at, 1)}: not an instruction.`;
-        toggleBp(at, true);
-        return `Breakpoint ${++nbp} at 0x${hx(at, 1)}: file site.cpp, line ${i.l}.`;
-      },
-      delete: (a) => { if (a) toggleBp(Number(value(a)), false); else [...bps].forEach((b) => toggleBp(b, false)); return ''; },
-      jump: (a) => {
-        const at = Number(value(a)); fresh();
-        live.m.pc = BigInt(at); lastPc = -1; cont();
-        return `Continuing at 0x${hx(at, 1)}.`;
-      },
-      call: (a) => {
-        const at = Number(value(a)); fresh();
-        const m = live.m, ret = m.pc, sp = m.r[4];
-        m.push(ret); m.pc = BigInt(at); lastPc = -1;
-        cont(() => live.m.pc === ret && live.m.r[4] === sp);
-        return '';
-      },
-      x: (a, fmt) => {
-        const at = Number(value(a));
-        if (fmt.endsWith('s')) return `0x${hx(at, 1)}:\t${JSON.stringify(cstr(at))}`;
-        const n = parseInt(fmt.replace(/\D/g, '') || '8', 10), out = [];
-        for (let i = 0; i < n; i += 8) {
-          const row = [];
-          for (let j = i; j < Math.min(n, i + 8); j++) { const b = img.get(at + j); row.push(b === undefined ? '??' : '0x' + hx(b, 2)); }
-          out.push(`0x${hx(at + i, 1)}${where(at + i)}:\t${row.join('\t')}`);
-        }
-        return out.join('\n');
-      },
-      print: (a) => { const v = value(a); return `$${++nval} = ${a.trim().startsWith('$') ? '0x' + v.toString(16) : `0x${v.toString(16)}${where(Number(v))}`}`; },
-      set: (a) => {
-        let m;
-        if ((m = a.match(/^\$(\w+)\s*=\s*(.+)$/))) {
-          const n = m[1] === 'pc' ? 'rip' : m[1]; goLive();
-          const v = BigInt.asUintN(64, value(m[2]));
-          if (n === 'rip') live.m.pc = v; else if (n in X86.NUM) live.m.r[X86.NUM[n]] = v; else return `No symbol "${m[1]}" in current context.`;
-          lastPc = -1; req(); return '';
-        }
-        if ((m = a.match(/^\*\s*(.+?)\s*=\s*(.+)$/))) {
-          const at = Number(value(m[1]));
-          return poke(at, Number(value(m[2]))) ? '' : `Cannot access memory at address 0x${hx(at, 1)}`;
-        }
-        return 'Usage: set $REG = VALUE, or set *ADDR = BYTE';
-      },
-      info: (a) => {
-        if (/^r/.test(a)) {
-          const s = cur(), want = a.split(/\s+/).slice(1).map((x) => x.replace('$', ''));
-          return [...DISPLAY, 'rip'].filter((n) => !want.length || want.includes(n))
-            .map((n) => `${n.padEnd(8)}0x${hx(regOf(s, n), 16)}`).join('\n') + (want.length ? '' : `\neflags  [ ${flagsText(s.fl)} ]`);
-        }
-        if (/^b/.test(a)) return bps.size ? [...bps].map((b, i) => `${i + 1}  breakpoint  0x${hx(b, 16)} in ${fnAt(b)?.name} at site.cpp:${insnAt.get(b)?.l}`).join('\n') : 'No breakpoints or watchpoints.';
-        return 'info registers | info breakpoints';
-      },
-      backtrace: () => {
-        const s = cur(), out = [`#0  0x${hx(s.pc, 16)} in ${fnAt(s.pc)?.name ?? '??'} ()`];
-        s.st.forEach(([, v]) => { const n = Number(v), f = fnAt(n); if (f && n !== f.addr) out.push(`#${out.length}  0x${hx(n, 16)} in ${f.name} ()`); });
-        return out.join('\n');
-      },
-      disassemble: (a) => {
-        const f = a ? fnAt(Number(value(a))) : fnAt(cur().pc);
-        if (!f) return 'No function contains the specified address.';
-        const pc = cur().pc;
-        return [`Dump of assembler code for function ${f.name}:`,
-          ...P.insns.filter((i) => i.f === f.name && i.t !== 'int3').map((i) => `${i.a === pc ? '=> ' : '   '}0x${hx(i.a, 16)} <+${i.a - f.addr}>:\t${i.t}`),
-          'End of assembler dump.'].join('\n');
-      },
-      list: () => {
-        const ln = insnAt.get(cur().pc)?.l || 30;
-        return P.source.slice(Math.max(0, ln - 5), ln + 4).map((t, i) => `${Math.max(1, ln - 4) + i}\t${t}`).join('\n');
-      },
-      quit: () => { gdbIn.blur(); return 'A debugging session is active.\nQuit anyway? (y or n) [answered Y; input not from terminal]'; },
-    };
-    const ALIAS = { s: 'stepi', si: 'stepi', step: 'stepi', n: 'stepi', ni: 'stepi', next: 'stepi', c: 'continue', cont: 'continue',
-      r: 'run', start: 'run', starti: 'run', b: 'break', br: 'break', d: 'delete', j: 'jump', p: 'print', i: 'info',
-      bt: 'backtrace', where: 'backtrace', disas: 'disassemble', l: 'list', q: 'quit', h: 'help' };
-    function exec(line) {
-      const m = line.trim().match(/^([a-z]+)(\/\w+)?\s*(.*)$/i);
-      if (!m) return '';
-      const name = ALIAS[m[1]] || m[1], fn = COMMANDS[name];
-      if (!fn) return `Undefined command: "${m[1]}".  Try "help".`;
-      try { return fn(m[3], m[2] || ''); } catch (e) { return e.message; }
-    }
-    gdbIn.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') {
-        const line = gdbIn.value.trim() || hist[hist.length - 1] || '';
-        if (gdbIn.value.trim()) hist.push(line);
-        hi = hist.length; gdbIn.value = '';
-        say(exec(line));
-      } else if (e.key === 'ArrowUp') { if (hi > 0) gdbIn.value = hist[--hi]; e.preventDefault(); }
-      else if (e.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); gdbIn.value = hist[hi] || ''; e.preventDefault(); }
-      else if (e.key === 'Escape') { gdbIn.blur(); say(''); }
-    });
-
     /* ---------- keys ---------- */
-    const navKeys = [...document.querySelectorAll('.keys a[href]:not([data-dbg])')];
+    const navKeys = [...document.querySelectorAll('.keys a[href]')];
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || root.classList.contains('booting')) return;
+      if (e.key === 'Escape' && live?.opening && live.until) { release(); return; }
       if (e.target === memEl && memSel !== null && memKey(e)) { e.preventDefault(); return; }
-      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) release(true);
-      if (!e.target.closest?.('.keys, .trace')) return;
-      if ((e.key === ':' || e.key === '/') && gdbIn.offsetWidth) { e.preventDefault(); gdbIn.focus(); return; }
-      if (e.key === 's') stepi();
-      else if (e.key === 'c') cont();
-      else if (e.key === 'r') restart();
-      else if (toolbar.contains(e.target) && /^[1-9]$/.test(e.key) && navKeys[+e.key - 1]) navKeys[+e.key - 1].click();
+      if (e.key === ' ' && e.target.closest?.('button,summary')) return;
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) release();
+      if (toolbar.contains(e.target) && /^[1-7]$/.test(e.key)) navKeys[+e.key - 1]?.click();
     });
-    document.querySelectorAll('[data-dbg]').forEach((b) => b.addEventListener('click', (e) => {
-      e.preventDefault(); ({ step: () => stepi(), cont: () => cont(), restart })[b.dataset.dbg]();
-    }));
 
-    document.querySelectorAll('[data-trace]').forEach((panel) => {
-      panel.hidden = false;
-      panel.addEventListener('toggle', () => {
-        geo = null;
-        if (panel.open) {
-          if (activeTrace && activeTrace !== panel) activeTrace.open = false;
-          writeTrace?.paragraph.classList.remove('write-output');
-          writeTrace = null;
-          activeTrace = panel;
-          stopRun();
-          const entry = fnByName(panel.dataset.trace);
-          let index = T.findIndex((state) => state.pc === entry.addr);
-          if (panel.hasAttribute('data-write')) {
-            const section = secs.find((s) => s.name === entry.name);
-            index = section.write;
-            if (index >= 0) {
-              const paragraph = section.el.querySelector('p[data-out]:not(.note,.tag,.range)');
-              const words = paragraph.querySelectorAll('.w');
-              const first = +words[0].dataset.b, last = words[words.length - 1].dataset;
-              writeTrace = { section, paragraph, start: section.at + first, length: +last.b + +last.l - first };
-              panel.querySelector('.buffer-preview').classList.add(blockByName.get(section.name));
-            }
-          }
-          if (index >= 0) live = { m: machineAt(index), prev: null, trail: [] };
-          else {
-            panel.querySelector('.instruction').textContent = 'Function unavailable in this execution.';
-            panel.querySelector('button').disabled = true;
-            activeTrace = null;
-          }
-        } else if (activeTrace === panel) {
-          writeTrace?.paragraph.classList.remove('write-output');
-          writeTrace = null;
-          activeTrace = null;
-          release();
-        }
-        req();
-      });
-    });
+    // Pace the first two lines, then run through the last About write.
+    beginIntro = () => {
+      const first = vis[0];
+      const endOf = selector => {
+        const word = first.el.querySelector(selector);
+        return +word.dataset.b + +word.dataset.l;
+      };
+      const nameEnd = endOf('h1 .w:last-child');
+      const taglineEnd = endOf('.tag .w:last-child');
+      const introDelay = read => {
+        if (read === nameEnd) return 760;
+        if (read < nameEnd) return 100;
+        if (read < taglineEnd) return 48;
+        if (read === taglineEnd) return 900;
+        return 12;
+      };
+      const until = () => live.m.steps >= first.lastWrite + 1;
+      live = { m: new X86.Machine(img, P.init), prev: null, trail: [], opening: true, until, taglineEnd, introDelay };
+      runIntro(until);
+      draw();
+    };
     draw();
   }
 })();
 
-(() => {
+function playLoader(getIntro) {
   /* ---------- load sequence, then the screen settles into stdout ---------- */
   const root = document.documentElement;
-  if (!root.classList.contains('booting')) return;
-  const box = document.getElementById('c64'), scr = box.querySelector('.scr');
+  const box = document.getElementById('c64');
   const out = box.querySelector('pre'), cv = box.querySelector('canvas'), cx = cv.getContext('2d');
   const BARS = ['#ff4fa3', '#4fe3ff', '#ffd36e', '#ff8a3d', '#7a5cff', '#121216', '#e6dfd2', '#0b0b0c'];
   let raster = false, done = false, wake = null;
@@ -741,38 +864,35 @@
   }
   const sleep = (ms) => new Promise((r) => { if (done) return r(); const id = setTimeout(r, ms); wake = () => { clearTimeout(id); r(); }; });
   const lines = [];
-  const render = (cur = true) => { out.textContent = lines.join('\n'); if (cur) { const c = document.createElement('span'); c.className = 'cur'; out.append(c); } };
+  const render = () => {
+    out.textContent = lines.join('\n');
+    const cursor = document.createElement('span');
+    cursor.className = 'cur';
+    out.append(cursor);
+    out.scrollTop = out.scrollHeight;
+  };
   const print = (t = '') => { lines.push(t); render(); };
   async function type(t, ms) { lines.push(''); for (const ch of t) { if (done) break; lines[lines.length - 1] += ch; render(); await sleep(ms); } lines[lines.length - 1] = t; render(); }
 
+  const input = new AbortController();
   function finish() {
-    if (done) return;
-    done = true; raster = false; wake && wake(); bars(); render(false);
-    try { sessionStorage.setItem('booted', '1'); } catch (e) {}
-    removeEventListener('keydown', skip);
-    if (!location.hash) scrollTo(0, 0);
-
-    // the screen shrinks onto the stdout column while the debugger fades in around it
-    const a = scr.getBoundingClientRect();
-    const m = document.getElementById('main').getBoundingClientRect();
-    const top = Math.max(m.top, parseFloat(getComputedStyle(root).getPropertyValue('--topH')) || 34);
-    const b = { left: m.left, top, width: m.width, height: Math.min(m.bottom, innerHeight) - top };
-    Object.assign(scr.style, { inset: 'auto', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
-    void scr.offsetWidth;
-    const ease = 'cubic-bezier(.65,0,.35,1)';
-    out.style.transition = 'opacity .26s ease'; out.style.opacity = '0';
-    cv.style.transition = 'opacity .7s ease'; cv.style.opacity = '0';
-    box.querySelector('.hint').style.opacity = '0';
-    scr.style.transition = ['left', 'top', 'width', 'height', 'background-color'].map((p) => `${p} .85s ${ease}`).join(',');
-    Object.assign(scr.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px', backgroundColor: '#0b0b0c' });
-    root.classList.add('revealing'); root.classList.remove('booting');
-    setTimeout(() => { scr.style.transition = 'opacity .4s ease'; scr.style.opacity = '0'; box.style.pointerEvents = 'none'; }, 850);
-    setTimeout(() => { box.hidden = true; root.classList.remove('revealing'); }, 1300);
+    input.abort();
+    done = true; raster = false; wake?.();
+    try { sessionStorage.setItem('booted', '1'); } catch {}
+    root.classList.remove('booting');
+    box.hidden = true;
   }
-  function skip(e) { if (e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey)) return; finish(); }
-  addEventListener('keydown', skip);
-  box.addEventListener('pointerdown', skip);
-  addEventListener('resize', () => { if (!done) { size(); bars(); } });
+
+  function skip(e) {
+    if (done) return;
+    if (e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey)) return;
+    finish();
+  }
+  for (const type of ['keydown', 'pointerdown', 'wheel', 'touchstart', 'scroll', 'hashchange'])
+    addEventListener(type, skip, { passive: true, signal: input.signal });
+  addEventListener('resize', () => {
+    size(); if (!raster) bars();
+  }, { signal: input.signal });
 
   (async () => {
     box.hidden = false; size(); bars();
@@ -783,18 +903,30 @@
     print('READY.');
     await sleep(380);
     await type('LOAD "MUSTAFAGILOR.COM",8,1', 26);
-    await sleep(160);
+    await sleep(450);
+    if (done) return;
     print('');
     print('SEARCHING FOR MUSTAFAGILOR.COM');
     await sleep(420);
     print('LOADING');
-    raster = true; bars();
-    await sleep(950);
-    raster = false; bars();
+    await sleep(500);
     print('READY.');
     await sleep(220);
     await type('RUN', 70);
     await sleep(300);
+    if (done) return;
+
+    // Replace the whole BASIC screen with raster bars, then cut directly to stdout.
+    box.querySelector('.scr').hidden = true;
+    box.querySelector('.hint').hidden = true;
+    raster = true; bars();
+    await sleep(360);
+    if (done) return;
     finish();
+    const startIntro = getIntro();
+    if (!startIntro || scrollY || location.hash) return;
+    root.classList.add('debugger-in');
+    setTimeout(() => root.classList.remove('debugger-in'), 2500);
+    startIntro();
   })();
-})();
+}

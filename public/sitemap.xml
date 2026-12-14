@@ -3,13 +3,17 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
   <url>
     <loc>https://mustafagilor.com/</loc>
-    <lastmod>2026-12-10</lastmod>
     <priority>1.00</priority>
   </url>
 
   <url>
-    <loc>https://mustafagilor.com/mustafa_gilor_cv.pdf</loc>
-    <lastmod>2020-05-08T16:20:12+00:00</lastmod>
+    <loc>https://mustafagilor.com/cv/</loc>
     <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://mustafagilor.com/engineering/</loc>
+  </url>
+  <url>
+    <loc>https://mustafagilor.com/engineering/i-dont-write-the-code/</loc>
   </url>
 </urlset>
