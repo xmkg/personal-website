@@ -164,7 +164,7 @@ h2.t{font-size:clamp(1.35rem,2.1vw,1.75rem); line-height:1.25}
 .idump .o{color:var(--faint)}
 
 /* without JS the debugger has nothing to show */
-html:not(.js) .side, html:not(.js) .call{display:none}
+html:not(.js) :is(.side,.call,.timeline,.pn-h){display:none}
 html:not(.js) .grid{grid-template-columns:minmax(0,1fr)}
 
 /* medium: stdout + one debugger column */

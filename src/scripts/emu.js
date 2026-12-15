@@ -1,5 +1,5 @@
 /* A small x86-64 interpreter: enough of the ISA to run site.elf, plus the common
-   integer instructions around it. Shared by the page and build/verify.js, which checks
+   integer instructions around it. Shared by the page and the build verifier, which checks
    it step by step against a gdb trace of the real binary. */
 (function (g) {
   'use strict';

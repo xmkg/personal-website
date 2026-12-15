@@ -1,10 +1,19 @@
 {import.meta.env.PROD && <>
-  <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-7V6B0YH5EP"></script>
   <script is:inline>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-7V6B0YH5EP');
+    // Queue early events, then fetch GA after the page's own resources.
+    window.addEventListener('load', () => {
+      const load = () => {
+        const script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-7V6B0YH5EP';
+        document.head.append(script);
+      };
+      if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1500 });
+      else setTimeout(load, 0);
+    }, { once: true });
     document.addEventListener('click', event => {
       if (event.target.closest?.('a[download][href$=".pdf"]')) gtag('event', 'cv_download');
     });

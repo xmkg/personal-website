@@ -27,7 +27,7 @@
 .diagram .explain{font:400 15px/1.48 var(--sans);color:var(--muted);min-height:3em}
 .diagram svg{display:block;width:100%;overflow:visible}
 .diagram svg text{fill:var(--text);font:400 14px var(--mono)}
-.scrubbing .diagram.ahead:not(:hover,:focus-within){opacity:.6}
+.scrubbing .diagram.ahead:not(:hover,:focus-within){filter:grayscale(.85)}
 .classifier,.ring{margin:22px auto 16px}
 .classifier{max-width:470px}
 .flow-lines{stroke:var(--ghost);stroke-width:1.5;fill:none}

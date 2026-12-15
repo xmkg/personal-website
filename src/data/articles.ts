@@ -7,6 +7,8 @@ interface ArticleModule {
     series?: string;
     accent?: string;
     date: string;
+    modified?: string;
+    keywords?: string[];
     description: string;
     lead: string;
     cover: string;

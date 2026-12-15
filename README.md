@@ -26,6 +26,9 @@ and gdb inside WSL). CI installs them and deploys `master` to GitHub Pages.
 - `src/pages/index.astro` renders the sections into `dist/index.html`.
 - Each Markdown file in `src/articles/` generates an article and entries on `/engineering/`,
   in `/engineering/rss.xml` and in `/sitemap.xml`. Set `series` to group related posts.
+  Use `keywords` for the article's topics. Set `modified` to a quoted ISO date after a
+  substantive revision. Update the home and CV dates in `src/pages/sitemap.xml.ts`
+  when their content changes.
   Keep unpublished work in `src/drafts/`. The original case study there uses the curated
   board excerpts and measurements in `src/data/engineering.ts`. Keep private board exports
   out of the build.
@@ -42,9 +45,27 @@ and gdb inside WSL). CI installs them and deploys `master` to GitHub Pages.
 - The generated `print()` function writes each section to stdout in chunks of up to 32 bytes.
   `tools/x86/verify.js` checks the browser interpreter against gdb at every step, validates
   saved return addresses and checks that the writes cover each visible section in order.
-- `public/js/site.js` maps words to byte offsets in those chunks. The opening runs through
+- `src/scripts/site.js` maps words to byte offsets in those chunks. The opening runs through
   the last write in About. Scrolling then moves the debugger through the recorded execution.
   During each write the cursor moves through the buffer while the instruction pointer stays on `syscall`.
+
+- `tools/assets.mjs` pins the homepage to matching copies of the ELF and program data.
+  It generates responsive AVIF and WebP versions of local PNG and JPEG images under
+  `public/assets/engineering/` for the article pages and index. Keep the originals for
+  full-size links. Use `npm run preview` to check image selection after a build.
+
+## Hosting
+
+GitHub Pages serves the production site. If a CDN is added, use long-lived immutable
+caching only on successful responses under `/_astro/`. Revalidate HTML, the sitemap,
+RSS and unversioned downloads. Keep the previous build's hashed files available while
+cached HTML still refers to them.
+
+Apply HTTP-only policies at the hosting layer. Use `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` and
+`Permissions-Policy: camera=(), microphone=(), geolocation=()`. Enable HSTS on the
+HTTPS host once its certificate and redirects are verified. The HTML already sets the
+referrer policy and restricts base URLs, embedded objects and form destinations.
 
 ## Third-party components
 

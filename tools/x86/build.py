@@ -3,9 +3,9 @@
 dist/index.html (the text in every [data-out] element, per <section data-fn data-at data-size>)
   -> tools/x86/gen/content.cpp, content.hpp, site.cpp, link.ld   (generated C++ and linker script)
   -> dist/site.elf        (clang++ + ld.lld, a real static x86-64 Linux ELF)
-  -> dist/program.json    (segments, disassembly, source lines and initial state for public/js/site.js)
+  -> dist/program.json    (segments, disassembly, source lines and initial state for src/scripts/site.js)
 
-The binary is single-stepped under gdb, and the page's interpreter (public/js/emu.js) must match it
+The binary is single-stepped under gdb, and the page's interpreter (src/scripts/emu.js) must match it
 on every step, or the build fails.
 
 Usage:  python tools/x86/build.py [dist]
@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-EMU = ROOT / "public" / "js" / "emu.js"
+EMU = ROOT / "src" / "scripts" / "emu.js"
 GEN = HERE / "gen"
 DIST = ROOT / "dist"
 TEXT_BASE = 0x401000

@@ -1,5 +1,6 @@
 (() => {
   const trace = document.querySelector('.ics-trace');
+  if (!trace) return;
   const rows = [...trace.querySelectorAll('tbody tr')];
   const prev = trace.querySelector('[data-prev]');
   const next = trace.querySelector('[data-next]');

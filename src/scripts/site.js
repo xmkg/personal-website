@@ -4,6 +4,7 @@
   const esc = (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] || c;
   const escs = (s) => String(s).replace(/[&<>]/g, esc);
   const root = document.documentElement;
+  if (!root.classList.contains('js')) return;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- stdout: wrap words; each knows its byte offset (same normalisation as build.py) ---------- */
@@ -14,16 +15,21 @@
       const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
       const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
       const norm = nodes.map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
-      let cur = 0;
+      let cur = 0, byte = base;
       for (const node of nodes) {
         const frag = document.createDocumentFragment();
         for (const tok of node.textContent.split(/(\s+)/)) {
           if (!tok) continue;
           if (/\S/.test(tok)) {
-            const at = norm.indexOf(tok, cur); cur = at + tok.length;
+            const at = norm.indexOf(tok, cur);
+            // Normalization only leaves ASCII spaces between tokens.
+            byte += at - cur;
+            cur = at + tok.length;
             const sp = document.createElement('span');
             sp.className = 'w'; sp.textContent = tok; sp.dataset.t = tok;
-            sp.dataset.b = base + enc.encode(norm.slice(0, at)).length; sp.dataset.l = enc.encode(tok).length;
+            const bytes = enc.encode(tok).length;
+            sp.dataset.b = byte; sp.dataset.l = bytes;
+            byte += bytes;
             frag.append(sp); words.push(sp);
           } else frag.append(tok);
         }
@@ -47,7 +53,9 @@
   }).observe(toolbar);
 
   function unavailable() {
-    root.classList.remove('armed');
+    root.classList.remove('armed', 'js', 'booting');
+    $('c64').hidden = true;
+    document.querySelector('.out').classList.remove('opening', 'scrubbing');
   }
   let beginIntro;
   if (root.classList.contains('booting')) {
@@ -79,10 +87,12 @@
     else photo.addEventListener('load', paint, { once: true });
   }
   if (!window.X86) { unavailable(); return; }
-  fetch(new URL('program.json', location.href)).then((r) => r.json()).then(boot).catch(unavailable);
+  fetch($('main').dataset.program).then((r) => r.json()).then(boot).catch(unavailable);
 
-  function boot(P) {
-    root.classList.add('armed');
+  // Let Chrome process input and paint between the heavier startup phases.
+  const yieldTask = () => window.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0));
+  async function boot(P) {
+    if (!root.classList.contains('js')) return;
     const img = X86.image(P.segments), orig = new Map(img);
     const fns = P.functions;
     // Match a function's machine code and its output buffer to the same tint.
@@ -123,6 +133,7 @@
       if (dec.decode(new Uint8Array(b)) !== w.dataset.t) console.warn('stdout/byte mismatch', s.name, w.dataset.t);
     }));
 
+    await yieldTask();
     /* ---------- code and source panels ---------- */
     const lines = new Map(), bps = new Set();
     for (const f of fns) {
@@ -175,7 +186,11 @@
         s.to = to; from = to;
       });
     }
+    await yieldTask();
     record();
+    await yieldTask();
+    if (!root.classList.contains('js')) return;
+    root.classList.add('armed');
 
     /* ---------- where we are: the reading line, or the debugger ---------- */
     // Word positions are kept relative to the top of stdout, so anything that moves stdout as a whole
@@ -849,7 +864,7 @@
     const navKeys = [...document.querySelectorAll('.keys a[href]')];
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || root.classList.contains('booting')) return;
-      if (e.key === 'Escape' && live?.opening && live.until) { release(); return; }
+      if (['Escape', 'Tab'].includes(e.key) && live?.opening && live.until) { release(); return; }
       if (e.target === memEl && memSel !== null && memKey(e)) { e.preventDefault(); return; }
       if (e.key === ' ' && e.target.closest?.('button,summary')) return;
       if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) release();
@@ -956,7 +971,7 @@ function playLoader(getIntro) {
     if (done) return;
     finish();
     const startIntro = getIntro();
-    if (!startIntro || scrollY || location.hash) return;
+    if (!startIntro || !root.classList.contains('armed') || scrollY || location.hash) return;
     root.classList.add('debugger-in');
     setTimeout(() => root.classList.remove('debugger-in'), 2500);
     startIntro();

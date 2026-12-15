@@ -7,11 +7,12 @@ import { articles, feed } from '../../data/articles';
     <h1>Engineering<span>.</span></h1>
     <a href={feed} type="application/rss+xml">RSS ↗</a>
   </div>
-  {[...articles].reverse().map(post => (
+  {[...articles].reverse().map((post, index) => (
     <article class="entry">
       {post.series && <div class="collection">{post.series}</div>}
       <a href={post.href}>
-        <img class:list={{'terminal-cover': post.cover.endsWith('.svg')}} src={post.cover} width="1280" height="800" alt={post.alt}/>
+        <img class:list={{'terminal-cover': post.cover.endsWith('.svg')}} src={post.cover} width="1280" height={post.cover.endsWith('.svg') ? 540 : 800}
+             fetchpriority={index === 0 ? 'high' : undefined} loading={index === 0 ? 'eager' : 'lazy'} alt={post.alt}/>
         <small><time datetime={post.date}>{post.published}</time> · {post.minutes} min read</small>
         <h2>{post.title} <span aria-hidden="true">→</span></h2>
         <p>{post.description}</p>

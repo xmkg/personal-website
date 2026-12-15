@@ -2,7 +2,7 @@
 // The page is the stdout of site.elf. Each file in src/content is one section: one function in the
 // binary that write()s the section's text, loaded at the section's address. After `astro build`,
 // tools/x86/build.py reads the [data-out] text back out of dist/index.html, compiles the program and
-// writes dist/site.elf and dist/program.json, which public/js/site.js runs in the browser.
+// writes dist/site.elf and dist/program.json, which src/scripts/site.js runs in the browser.
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/ibm-plex-sans/400.css';
@@ -46,6 +46,7 @@ const out = (html: string, intro = false) => {
 const bare = (url: string) => url.replace(/^https?:\/\//, '');
 
 import { site, person } from '../data/person';
+import SiteHead from '../components/SiteHead.astro';
 import Social from '../components/Social.astro';
 const title = 'Mustafa Kemal Gılor (Gilor) | Software Engineer & Indie Game Developer';
 const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software at Canonical and develops games. He’s the technical founder of Nettsi and the author of tdslite.';
@@ -58,14 +59,9 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
 <title>{title}</title>
 <meta name="description" content={description}>
 <meta name="author" content="Mustafa Kemal Gılor">
-<meta name="theme-color" content="#0b0b0c">
+<SiteHead />
 <link rel="canonical" href={site}>
 <link rel="alternate" type="application/rss+xml" title="Engineering" href="/engineering/rss.xml">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
-<link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="icon" type="image/x-icon" href="/favicon.ico">
 
 <Social type="profile" {title} {description} url={site} image={site + 'social/home.png'}
   alt="Mustafa Kemal Gılor, C++ systems engineer and indie game developer" />
@@ -78,6 +74,17 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
   // Decide before first paint whether the load sequence runs, so nothing flashes.
   (function () {
     var d = document.documentElement; d.classList.add('js');
+    // Static HTML must stay readable even if the debugger bundle fails or stalls.
+    function fallback() {
+      if (d.classList.contains('armed') && !d.classList.contains('booting')) return;
+      d.classList.remove('js', 'armed', 'booting');
+      var overlay = document.getElementById('c64');
+      if (overlay) overlay.hidden = true;
+    }
+    window.addEventListener('error', function (event) {
+      if (event.target?.type === 'module' || event.filename?.startsWith(location.origin + '/')) fallback();
+    }, true);
+    setTimeout(fallback, 12000);
     // once per session; ?boot replays it; never for reduced motion
     var replay = new URLSearchParams(location.search).has('boot'), seen = false;
     try { seen = sessionStorage.getItem('booted') === '1'; } catch (e) {}
@@ -91,7 +98,7 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
 <body>
 <PageTransition />
 <header class="top">
-  <a class="mark" href="#about" aria-label="Mustafa Kemal Gılor, home">mkg<span>.</span></a>
+  <a class="mark" href="#about" aria-label="mkg. — Mustafa Kemal Gılor, home">mkg<span>.</span></a>
   <a href="/engineering/">engineering</a>
 </header>
 <nav class="keys" aria-label="Primary">
@@ -107,7 +114,7 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
     <section class="pn regs"><h2>registers</h2><pre data-regs></pre></section>
   </aside>
 
-  <main class="mid" id="main">
+  <main class="mid" id="main" data-program="/program.json">
     <div class="pn-h" aria-hidden="true">stdout <span class="pc-label">rip <span id="toolbar-pc"></span></span></div>
     <div class="out">
       {sections.map((s) => {
@@ -186,11 +193,13 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
 <div class="c64" id="c64" hidden aria-hidden="true">
   <canvas></canvas>
   <div class="scr"><pre></pre></div>
-  <p class="hint">CLICK OR PRESS ANY KEY TO SKIP</p>
+  <p class="hint">ESC OR CLICK TO SKIP BOOT</p>
 </div>
 
-<script is:inline src="/js/emu.js"></script>
-<script is:inline src="/js/site.js"></script>
-<script is:inline src="/js/illustrations.js"></script>
+<script>
+  import '../scripts/emu.js';
+  import '../scripts/site.js';
+  import '../scripts/illustrations.js';
+</script>
 </body>
 </html>

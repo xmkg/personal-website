@@ -81,6 +81,8 @@ We started with 23 upgrade scenarios. One builds a branching snapshot tree, upgr
 
 We use the suite to verify releases on Linux, macOS and Windows.
 
+[How my local VM ended up on Akamai’s network →](/engineering/local-vm-on-akamai/)
+
 The Linux CLI suite took about 80 minutes per snap. Dividing it by file count wouldn’t help much. The mount and snapshot tests alone took 63% of that time.
 
 I [split the suite across four parallel runners](https://github.com/canonical/multipass/pull/5626), using historical timings to decide which tests go where.

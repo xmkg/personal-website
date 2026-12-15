@@ -3,6 +3,7 @@ title: I don’t write the code on this project.
 series: Building an MMORPG with AI agents
 accent: this project.
 date: "2026-12-15"
+keywords: [Rust, Game engines, MMORPG, AI agents, Unreal Engine]
 description: I wanted to figure out how much damage a warrior should deal. Somehow I ended up with six AI agents working around the clock on a game engine.
 lead: I’m building a multiplayer RPG in Rust. AI agents write every line of code. I choose the architecture, set the constraints and decide which changes make it into the game.
 cover: /assets/engineering/dawn.png
@@ -11,7 +12,7 @@ caption: Testing sunlight in fog. Two agents once sent me a comparison of a ligh
 nextNote: Next up, how I keep six agents working together when the conversation they started with is long gone.
 ---
 
-I used to lead 30 engineers and QA specialists at Nettsi. I still ask the same question when someone says “done.” What did you actually check?
+I used to lead 30 engineers and QA specialists at [Nettsi](/#nettsi). I still ask the same question when someone says “done.” What did you actually check?
 
 In the case of the sun rays, the worker had checked whether the pixel values changed. The lead agent sent me the comparison without looking at it.
 
@@ -76,7 +77,7 @@ Then I realized this was exactly how I wanted my game to look. I’d been fighti
 
 I was also having second thoughts about how well Unreal’s Iris replication system would work at the scale I had in mind. By the time Epic [announced that Blueprints wouldn’t be making it into UE6](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6), I was already having a great deal of fun adding dynamic shadows, ground-truth ambient occlusion and volumetric fog to the renderer. That announcement was the last nail in the coffin.
 
-I had complete control over the rendering pipeline, the networking stack and the simulation. Why not turn my balance playground into the engine for my own game?
+I had complete control over the rendering pipeline, the networking stack and the simulation. Why not turn my balance playground into [the engine for my own game](/#engine)?
 
 ## One lead and five workers
 

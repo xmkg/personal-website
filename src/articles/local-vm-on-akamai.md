@@ -2,6 +2,7 @@
 title: How my local VM ended up on Akamai’s network
 accent: Akamai’s network
 date: "2026-12-15"
+keywords: [Multipass, Hyper-V, Windows, Internet Connection Sharing, Process Monitor]
 description: A Multipass upgrade test, a very long round trip to a local VM and five bytes Windows left behind in hosts.ics.
 lead: One of my Multipass upgrade tests was failing on Windows 11 Pro. SSH kept timing out trying to connect to a VM I’d just cloned. So I pinged it.
 cover: /assets/engineering/akamai.svg
@@ -22,7 +23,7 @@ My VM was still sitting on my machine. Apparently, I’d been trying to SSH into
 
 ## Where did Windows get that address?
 
-I was testing Multipass’s old Hyper-V backend, which used Hyper-V’s Default Switch. Windows Internet Connection Sharing (ICS) kept the VM hostname mappings in `C:\Windows\System32\drivers\etc\hosts.ics`.
+I was testing [Multipass](/#multipass)’s old Hyper-V backend, which used Hyper-V’s Default Switch. Windows Internet Connection Sharing (ICS) kept the VM hostname mappings in `C:\Windows\System32\drivers\etc\hosts.ics`.
 
 Sure enough, I found this in the file.
 

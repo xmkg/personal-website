@@ -20,11 +20,11 @@ const next = parts[index + 1];
     <div class="credits"><span>{person.name}</span><time datetime={post.date}>{post.published}</time> · {post.minutes} min read</div>
     <p class="lead">{post.lead}</p>
     <figure class:list={['cover', { 'terminal-cover': post.cover.endsWith('.svg') }]}>
-      <img src={post.cover} width="1280" height="800" alt={post.alt}/>
+      <img src={post.cover} width="1280" height={post.cover.endsWith('.svg') ? 540 : 800} fetchpriority="high" alt={post.alt}/>
       <figcaption>{post.caption}</figcaption>
     </figure>
     <div class="essay" set:html={post.html}/>
-    {post.slug === 'local-vm-on-akamai' && <script is:inline src="/js/ics.js" defer></script>}
+    {post.slug === 'local-vm-on-akamai' && <script>import '../../scripts/ics.js';</script>}
     <nav class="reading" aria-label={post.series ? 'Series navigation' : 'Subscribe'}>
       {previous && <a href={previous.href}>← {previous.title}</a>}
       {!next && post.nextNote && <p>{post.nextNote}</p>}

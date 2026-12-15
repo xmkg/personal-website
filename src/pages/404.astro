@@ -1,0 +1,37 @@
+---
+import '@fontsource/jetbrains-mono/400.css';
+import SiteHead from '../components/SiteHead.astro';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>404 · Page not found | Mustafa Kemal Gılor</title>
+    <SiteHead />
+  </head>
+  <body>
+    <main>
+      <p aria-hidden="true">Program received signal SIGSEGV.</p>
+      <h1>404 · Page not found</h1>
+      <p aria-hidden="true">0x0000000000000404 in resolve_path()</p>
+      <nav aria-label="Site navigation">
+        <p aria-hidden="true"><span>(gdb)</span> backtrace</p>
+        <a href="/"><span>#0</span> Home</a>
+        <a href="/engineering/"><span>#1</span> Engineering</a>
+        <a href="/cv/"><span>#2</span> CV</a>
+      </nav>
+    </main>
+  </body>
+</html>
+<style>
+  body {margin:0; display:grid; place-items:center; min-height:100svh; background:#0b0b0c;
+    color:#e6dfd2; font:400 clamp(.85rem,2vw,1rem)/1.6 'JetBrains Mono',monospace}
+  main {width:min(85vw,40rem); overflow-wrap:anywhere}
+  h1 {color:#ffb547; font-size:clamp(1.25rem,5vw,2rem); font-weight:400}
+  nav {margin-top:2rem; border-top:1px dashed #655f55}
+  a {display:block; width:fit-content; padding:.5rem 0; color:#8ac8d8; text-underline-offset:.24em}
+  span {color:#afa698}
+  a:hover,a:focus-visible {color:#ffb547}
+</style>
