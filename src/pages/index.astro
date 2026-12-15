@@ -120,6 +120,10 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
             <p class="call" aria-hidden="true"></p>
             {s.title ? (
               <Fragment>
+                <div class="portrait" aria-hidden="true">
+                  <img src="/assets/images/pp.jpg" width="400" height="400" alt="" />
+                  <canvas width="96" height="96"></canvas>
+                </div>
                 <h1 id={hid} data-out>{s.title}</h1>
                 {s.tagline && <p class="tag" data-out>{s.tagline}</p>}
                 <Fragment set:html={out(s.html, true)} />

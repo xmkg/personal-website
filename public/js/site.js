@@ -50,7 +50,34 @@
     root.classList.remove('armed');
   }
   let beginIntro;
-  if (root.classList.contains('booting')) playLoader(() => beginIntro);
+  if (root.classList.contains('booting')) {
+    preparePortrait();
+    playLoader(() => beginIntro);
+  }
+
+  // A low-resolution, four-tone Bayer screen over the original photo during boot.
+  function preparePortrait() {
+    const photo = document.querySelector('.portrait img');
+    const canvas = document.querySelector('.portrait canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const paint = () => {
+      const { width, height } = canvas;
+      ctx.drawImage(photo, 0, 0, width, height);
+      const frame = ctx.getImageData(0, 0, width, height);
+      const pixels = frame.data;
+      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const palette = [[16, 15, 17], [92, 70, 51], [194, 153, 102], [244, 230, 202]];
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        const threshold = bayer[(y % 4) * 4 + x % 4] / 16;
+        pixels.set(palette[Math.floor(pixels[i] * 3 / 255 + threshold)], i);
+      }
+      ctx.putImageData(frame, 0, 0);
+    };
+    if (photo.naturalWidth) paint();
+    else photo.addEventListener('load', paint, { once: true });
+  }
   if (!window.X86) { unavailable(); return; }
   fetch(new URL('program.json', location.href)).then((r) => r.json()).then(boot).catch(unavailable);
 
@@ -321,7 +348,12 @@
       const opening = Boolean(live?.opening && live.until);
       outEl.classList.toggle('opening', opening);
       outEl.classList.toggle('intro-paused', Boolean(live?.opening && !opening));
-      showPrefix(opening ? cov.get(vis[0]).indexOf(0) : -1);
+      const printed = opening ? cov.get(vis[0]).indexOf(0) : -1;
+      if (opening) {
+        const progress = printed < 0 ? 1 : Math.min(1, printed / live.taglineEnd);
+        vis[0].el.style.setProperty('--unprinted', (1 - progress) * 100 + '%');
+      }
+      showPrefix(printed);
     }
     // words show what is in memory now, so patched bytes change the page
     function syncWords() {

@@ -128,6 +128,20 @@ a{color:inherit}
   font:400 11px/1.4 var(--mono); letter-spacing:.06em; color:var(--muted)}
 .sec{padding:40px 0 36px; border-top:1px dashed color-mix(in srgb,var(--signal,var(--line)) 26%,var(--bg))}
 .sec:first-of-type{border-top:0}
+#about{container-type:inline-size}
+.portrait{float:right;width:min(28%,180px);aspect-ratio:1;margin:0 0 14px 24px;position:relative}
+.portrait img,.portrait canvas{display:block;width:100%;height:100%}
+.portrait img{filter:sepia(.18) contrast(1.08)}
+.portrait canvas{position:absolute;inset:0;image-rendering:pixelated;opacity:0}
+.portrait::after{content:"";position:absolute;inset:4px;border:1px solid #20180d52}
+@container (min-width:460px){
+  #name{font-size:min(5.8cqi,2.4rem)}
+}
+@container (max-width:459px){
+  .portrait{margin-left:14px;width:24%}
+  #name{font-size:clamp(1.4rem,7.5cqi,2rem);text-wrap:balance}
+  .tag{clear:right}
+}
 .call{font:400 12.5px/1.5 var(--mono); color:var(--faint); margin:0 0 14px; min-height:1.5em}
 .call i{font-style:normal; color:var(--signal,var(--cyan))}
 .range{font:400 12.5px/1.5 var(--mono); color:var(--faint); margin:-8px 0 10px}
@@ -225,6 +239,9 @@ html.debugger-in .out{transition:none}
 
 /* Upcoming stdout stays readable and interactive while the trace catches up. */
 @media screen and (prefers-reduced-motion:no-preference){
+  .opening .portrait{clip-path:inset(0 0 var(--unprinted,100%) 0);transition:clip-path .12s linear}
+  .opening .portrait canvas{opacity:1}
+  .portrait canvas{transition:opacity .65s ease-out}
   .scrubbing{--pending:#808085}
   .opening #about .w:not(.wr),.opening #about a:not(:has(.wr)),
   .opening #about ~ .sec{visibility:hidden}
