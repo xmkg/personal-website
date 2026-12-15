@@ -1,14 +1,16 @@
-export const series = 'Building an MMORPG with AI agents';
+export const description = 'Engineering notes by Mustafa Kemal Gılor on systems programming, virtualization and game development.';
 export const feed = '/engineering/rss.xml';
 
 interface ArticleModule {
   frontmatter: {
     title: string;
+    series?: string;
     accent?: string;
     date: string;
     description: string;
     lead: string;
     cover: string;
+    socialTerminal?: string[];
     alt: string;
     caption: string;
     nextNote?: string;
@@ -30,4 +32,4 @@ export const articles = (await Promise.all(Object.entries(files).map(async ([pat
       day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
     }),
   };
-}))).sort((a, b) => a.date.localeCompare(b.date));
+}))).sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));

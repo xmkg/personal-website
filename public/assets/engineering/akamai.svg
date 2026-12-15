@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540">
+  <title>Ping to upg-clone.mshome.net returns a reply from 2.20.21.142 in 258 ms</title>
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.2" fill="#343435"/></pattern>
+  </defs>
+  <rect width="1280" height="540" fill="#111113"/>
+  <rect width="1280" height="540" fill="url(#dots)"/>
+  <g font-family="Consolas, monospace" fill="#e6dfd2">
+    <text x="86" y="116" font-size="40"><tspan fill="#ffb547">&gt; </tspan>ping upg-clone.mshome.net</text>
+    <path d="M86 166H1194M86 379H1194" stroke="#494744" stroke-width="2"/>
+    <text x="86" y="231" fill="#afa698" font-size="27" letter-spacing="4">REPLY FROM</text>
+    <text x="86" y="332" font-size="90" fill="#8ac8d8">2.20.21.142</text>
+    <text x="1194" y="332" text-anchor="end" font-size="76" fill="#ffb547">258 ms</text>
+    <text x="86" y="454" fill="#afa698" font-size="32">32 bytes  ·  TTL=46</text>
+    <g fill="#ffb547"><rect x="1060" y="434" width="21" height="20"/><rect x="1097" y="423" width="21" height="31"/><rect x="1134" y="412" width="21" height="42"/><rect x="1171" y="401" width="21" height="53"/></g>
+  </g>
+</svg>

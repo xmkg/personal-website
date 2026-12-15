@@ -24,11 +24,14 @@ and gdb inside WSL). CI installs them and deploys `master` to GitHub Pages.
 ## How it fits together
 
 - `src/pages/index.astro` renders the sections into `dist/index.html`.
-- Each Markdown file in `src/articles/` generates an article, an entry on `/engineering/`
-  and an item in `/engineering/rss.xml`. Add new article URLs to `public/sitemap.xml`.
+- Each Markdown file in `src/articles/` generates an article and entries on `/engineering/`,
+  in `/engineering/rss.xml` and in `/sitemap.xml`. Set `series` to group related posts.
   Keep unpublished work in `src/drafts/`. The original case study there uses the curated
   board excerpts and measurements in `src/data/engineering.ts`. Keep private board exports
   out of the build.
+- `src/pages/social/[card].png.ts` renders 1200 × 630 PNG previews with Chromium.
+  Articles use the title and a local cover under `public/assets/`. Set `socialTerminal`
+  to a list of short terminal lines for a text-only card. Preview the results in `dist/social/`.
 - Edit `src/data/cv.ts` for the CV and `src/data/person.ts` for shared identity details.
   Astro renders `/cv/` as static HTML. During production builds `tools/cv.mjs` prints that
   page with Chromium to `dist/mustafa_gilor_cv.pdf`. Check the two A4 pages after content

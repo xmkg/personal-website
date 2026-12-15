@@ -4,7 +4,8 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import '../styles/cv.css';
-import { person, site, image } from '../data/person';
+import { person, site } from '../data/person';
+import Social from '../components/Social.astro';
 import Analytics from '../components/Analytics.astro';
 import PageTransition from '../components/PageTransition.astro';
 import { cv } from '../data/cv';
@@ -26,13 +27,8 @@ const sections = ['Experience', 'Projects', 'Publications', 'Education', 'Skills
   <meta name="theme-color" content="#0b0b0c" />
   <link rel="canonical" href={url} />
   <link rel="icon" href="/favicon.ico" />
-  <meta property="og:type" content="profile" />
-  <meta property="og:title" content={title} />
-  <meta property="og:description" content={description} />
-  <meta property="og:url" content={url} />
-  <meta property="og:image" content={image} />
-  <meta property="og:image:alt" content={'Portrait of ' + person.name} />
-  <meta name="twitter:card" content="summary" />
+  <Social type="profile" {title} {description} {url} image={site + 'social/cv.png'}
+    alt="Mustafa Kemal Gılor’s CV, Senior C++ Systems Engineer" />
   <script type="application/ld+json" set:html={JSON.stringify(profile)} />
   <Analytics />
 </head>

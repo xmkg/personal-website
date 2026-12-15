@@ -1,5 +1,6 @@
 ---
 title: I don’t write the code on this project.
+series: Building an MMORPG with AI agents
 accent: this project.
 date: "2026-12-15"
 description: I wanted to figure out how much damage a warrior should deal. Somehow I ended up with six AI agents working around the clock on a game engine.

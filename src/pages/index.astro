@@ -45,7 +45,8 @@ const out = (html: string, intro = false) => {
 };
 const bare = (url: string) => url.replace(/^https?:\/\//, '');
 
-import { site, image, person } from '../data/person';
+import { site, person } from '../data/person';
+import Social from '../components/Social.astro';
 const title = 'Mustafa Kemal Gılor (Gilor) | Software Engineer & Indie Game Developer';
 const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software at Canonical and develops games. He’s the technical founder of Nettsi and the author of tdslite.';
 ---
@@ -66,22 +67,11 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 
-<meta property="og:title" content={title}>
-<meta property="og:type" content="profile">
-<meta property="og:description" content={description}>
-<meta property="og:image" content={image}>
-<meta property="og:image:width" content="400">
-<meta property="og:image:height" content="400">
-<meta property="og:image:alt" content="Portrait of Mustafa Kemal Gılor">
-<meta property="og:url" content={site}>
-<meta property="og:locale" content="en_US">
-<meta property="og:site_name" content="Mustafa Kemal Gılor">
+<Social type="profile" {title} {description} url={site} image={site + 'social/home.png'}
+  alt="Mustafa Kemal Gılor, C++ systems engineer and indie game developer" />
 <meta property="profile:first_name" content="Mustafa Kemal">
 <meta property="profile:last_name" content="Gılor">
 <meta property="profile:username" content="mustafagilor">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:site" content="@mgilor">
-<meta name="twitter:creator" content="@mgilor">
 <script type="application/ld+json" set:html={JSON.stringify(person)} />
 
 <script is:inline>

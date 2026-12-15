@@ -1,4 +1,4 @@
-import { articles, feed, series } from '../../data/articles';
+import { articles, feed, description } from '../../data/articles';
 import { person, site } from '../../data/person';
 
 function xml(value: string) {
@@ -23,7 +23,7 @@ export function GET() {
     <link>${site}engineering/</link>
     <atom:link href="${new URL(feed, site).href}" rel="self" type="application/rss+xml"/>
     <language>en</language>
-    <description>${xml(series)}</description>
+    <description>${xml(description)}</description>
     ${items.join('\n')}
   </channel>
 </rss>`, { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8' } });

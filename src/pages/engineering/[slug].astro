@@ -1,32 +1,35 @@
 ---
 import Engineering from '../../layouts/Engineering.astro';
-import { articles, feed, series } from '../../data/articles';
+import { articles, feed } from '../../data/articles';
 import { person } from '../../data/person';
 
 export function getStaticPaths() {
-  return articles.map((post, index) => ({ params: { slug: post.slug }, props: { post, index } }));
+  return articles.map(post => ({ params: { slug: post.slug }, props: { post } }));
 }
-interface Props { post: (typeof articles)[number]; index: number }
-const { post, index } = Astro.props;
-const previous = articles[index - 1];
-const next = articles[index + 1];
+interface Props { post: (typeof articles)[number] }
+const { post } = Astro.props;
+const parts = post.series ? articles.filter(a => a.series === post.series) : [];
+const index = parts.findIndex(a => a.slug === post.slug);
+const previous = parts[index - 1];
+const next = parts[index + 1];
 ---
 <Engineering post={post}>
   <article>
-    <div class="byline"><a href="/engineering/">{series}</a></div>
+    {post.series && <div class="byline"><a href="/engineering/">{post.series}</a></div>}
     <h1>{post.accent ? <>{post.title.slice(0, -post.accent.length)}<em>{post.accent}</em></> : post.title}</h1>
     <div class="credits"><span>{person.name}</span><time datetime={post.date}>{post.published}</time> · {post.minutes} min read</div>
     <p class="lead">{post.lead}</p>
-    <figure class="cover">
+    <figure class:list={['cover', { 'terminal-cover': post.cover.endsWith('.svg') }]}>
       <img src={post.cover} width="1280" height="800" alt={post.alt}/>
       <figcaption>{post.caption}</figcaption>
     </figure>
     <div class="essay" set:html={post.html}/>
-    <nav class="reading" aria-label="Series navigation">
+    {post.slug === 'local-vm-on-akamai' && <script is:inline src="/js/ics.js" defer></script>}
+    <nav class="reading" aria-label={post.series ? 'Series navigation' : 'Subscribe'}>
       {previous && <a href={previous.href}>← {previous.title}</a>}
       {!next && post.nextNote && <p>{post.nextNote}</p>}
       {next ? <a href={next.href}>{next.title} →</a> :
-        <a href={feed}>Follow the series via RSS ↗</a>}
+        <a href={feed}>Follow {post.series ? 'the series' : 'Engineering'} via RSS ↗</a>}
     </nav>
   </article>
   <footer><a href="/engineering/">← All articles</a><a href="#">Back to top ↑</a></footer>

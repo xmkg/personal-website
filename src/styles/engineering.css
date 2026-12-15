@@ -88,13 +88,13 @@ footer {margin-top:54px; padding-top:22px; border-top:1px solid var(--line)}
 .index-title {display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line)}
 .index-title a,.credits {font:500 14px/1.6 var(--mono)}
 .index-title span,.entry span,.byline a {color:var(--amber)}
-.collection {font-size:1rem; margin-top:36px}
+.collection {font:500 1rem/1.4 var(--mono); color:var(--amber); margin-bottom:24px}
 .entry {margin-top:24px}
 .entry+.entry {margin-top:48px; padding-top:36px; border-top:1px solid var(--line)}
 .entry a {display:block; text-decoration:none; color:inherit}
 .entry img {aspect-ratio:2.35; object-fit:cover; object-position:center 59%; margin-bottom:20px}
-.entry h3 {font-size:clamp(1.2rem,3.4vw,1.6rem); margin-top:10px}
-.entry a:is(:hover,:focus-visible) h3,.byline a:hover {color:var(--cyan)}
+.entry h2 {font-size:clamp(1.2rem,3.4vw,1.6rem); margin-top:10px; color:inherit}
+.entry a:is(:hover,:focus-visible) h2,.byline a:hover {color:var(--cyan)}
 .entry p {margin-top:10px}
 .credits {color:var(--muted); margin-bottom:28px}
 .credits span::after {content:' · '}
@@ -119,6 +119,37 @@ footer {margin-top:54px; padding-top:22px; border-top:1px solid var(--line)}
 .reading p {color:var(--muted); margin-top:12px}
 article:has(.reading)+footer {margin-top:0}
 h1 {text-wrap:balance}
+.cover.terminal-cover img,.entry img.terminal-cover {aspect-ratio:1280/540}
+.essay {overflow-wrap:anywhere}
+.essay pre {overflow:auto; padding:16px; background:#151517; border-left:2px solid var(--amber)}
+.essay pre code {font-size:14px}
+.essay blockquote {margin:24px 0; padding-left:18px; border-left:2px solid var(--muted)}
+.ics-trace,.ics-replay {background:#131315; border:1px solid var(--line); padding:clamp(10px,2vw,22px); font:500 14px/1.6 var(--mono)}
+.ics-trace table {font:inherit; margin:0}
+.ics-trace caption,.ics-replay figcaption {margin:0 0 14px}
+.ics-trace :is(td,th) {padding:7px 3px; font:inherit; white-space:nowrap}
+.ics-trace td:first-child {text-align:left}
+.ics-trace [data-current] {color:var(--amber); background:#35291c}
+.ics-steps,.ics-line,.ics-controls label {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.ics-steps {margin:16px 0}
+.ics-steps button {font:inherit; color:var(--cyan); background:none; border:1px solid var(--line); padding:9px; cursor:pointer}
+.ics-steps button:hover:enabled {border-color:var(--cyan)}
+.ics-steps button:disabled {color:#89837b; cursor:default}
+.ics-bytes {padding:10px; background:#18272b; color:var(--cyan); text-align:center}
+.ics-bytes[data-stale] {background:linear-gradient(90deg,#18272b 50%,#35291c 50%);color:var(--ink)}
+.ics-trace output,.ics-replay>output {display:block; margin-top:12px; color:var(--ink)}
+.ics-line {padding:10px 0; border-top:1px solid var(--line); color:var(--muted)}
+.ics-line code {color:var(--cyan); font-size:inherit}
+.ics-line del {color:#ff998e}
+.ics-controls label {justify-content:flex-start; color:var(--ink); margin:12px 0; cursor:pointer}
+.ics-controls input {accent-color:var(--amber); margin:0; cursor:pointer}
+.ics-controls input[type=range] {flex:1; min-width:60px; height:30px}
+@media(max-width:480px){
+  .ics-trace,.ics-replay {width:96vw; margin-inline:-3.5vw; font-size:12px}
+  .ics-trace :is(td,th) {padding-inline:1px; font-size:clamp(10px,3.1vw,12px)}
+  .ics-controls label {font-size:12px}
+  .ics-bytes[data-stale] {background:#35291c}
+}
 @media(max-width:600px){
   .preset-shot legend {float:none; text-align:left; padding:0}
   .preset-shot fieldset {text-align:left}
