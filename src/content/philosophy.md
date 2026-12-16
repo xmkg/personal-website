@@ -1,6 +1,6 @@
 ---
 fn: philosophy
-at: 0x402300
+at: 0x402700
 size: 0x400
 ---
 

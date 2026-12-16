@@ -1,6 +1,6 @@
 ---
 fn: engine
-at: 0x405000
+at: 0x405400
 size: 0x400
 note: Rust · wgpu
 tags: [Rust, WGSL, wgpu, Game engines, GPU programming, Data-oriented design, Performance engineering, Multi-agent development]

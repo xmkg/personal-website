@@ -1,6 +1,6 @@
 ---
 fn: trivia
-at: 0x406000
+at: 0x406400
 size: 0x800
 ---
 

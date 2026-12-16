@@ -1,6 +1,6 @@
 ---
 fn: multipass
-at: 0x402700
+at: 0x402b00
 size: 0x1740
 note: Canonical · December 2024–present
 tags: [C++23, Hyper-V, HCS, HCN, QEMU, DNS, SSH, vcpkg, Virtualization, CI/CD, End-to-end testing]

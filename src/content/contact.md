@@ -1,6 +1,6 @@
 ---
 fn: contact
-at: 0x406800
+at: 0x406c00
 size: 0x800
 # printed as "fd 3", "fd 4", ... in this order
 fds:

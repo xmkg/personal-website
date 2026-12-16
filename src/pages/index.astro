@@ -12,6 +12,12 @@ import '../styles/site.css';
 import Analytics from '../components/Analytics.astro';
 import Illustration from '../components/Illustration.astro';
 import PageTransition from '../components/PageTransition.astro';
+import { articles } from '../data/articles';
+
+const recent = articles.slice(-3).reverse();
+const shortDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
 
 interface Fd { label: string; href: string; me?: boolean }
 interface Section {
@@ -139,6 +145,19 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
               <Fragment>
                 {s.range && <p class="range" aria-hidden="true">{hex(s.at)}–{hex(s.at + s.size - 1)} · {kb(s.size)}</p>}
                 <h2 class="t" id={hid} data-out><span class="sym">{s.fn}</span><wbr />{heading.slice(s.fn.length)}:</h2>
+                {s.fn === 'recent' && (
+                  <Fragment>
+                    <ul class="recent-posts">
+                      {recent.map(post => (
+                        <li data-out>
+                          <time datetime={post.date}>{shortDate.format(new Date(post.date))}</time>{' '}
+                          <a href={post.href}>{post.title}</a>
+                        </li>
+                      ))}
+                    </ul>
+                    <p class="go" data-out><a href="/engineering/">All engineering articles →</a></p>
+                  </Fragment>
+                )}
                 {s.note && <p class="note" data-out>{s.note}</p>}
                 <Fragment set:html={out(before)} />
                 {after !== undefined && <Illustration project={s.fn} />}
@@ -154,6 +173,7 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
                 {s.link && <p class="go" data-out><a href={s.link}>{bare(s.link)} →</a></p>}
               </Fragment>
             )}
+            <details class="bytes"><summary>Inspect bytes</summary></details>
           </section>
         );
       })}

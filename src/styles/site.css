@@ -267,7 +267,7 @@ summary:hover{color:var(--amber)}
 .bytes{display:none}
 .sr-only{position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
 @media(max-width:899px){
-  .bytes{display:block}
+  .js .bytes{display:block}
   .bytes .idump{color:var(--muted); overflow-x:auto}
   .keys{padding-block:2px}
   .navlinks{gap:0 12px}
@@ -288,6 +288,17 @@ summary:hover{color:var(--amber)}
 .mem .x.sel{background:var(--amber); color:var(--bg)}
 /* Stable symbol colors across the source, memory and execution timeline. */
 .block-about{--signal:#efe2c8}
+.block-recent{--signal:#8ac8d8}
+#recent{padding-block:26px 20px;container-type:inline-size}
+.recent-posts{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
+.recent-posts li{display:grid;grid-template-columns:11ch 1fr;gap:12px;align-items:baseline}
+.recent-posts time{font:400 13px/1.5 var(--mono);color:var(--muted)}
+.recent-posts a{color:var(--text);text-decoration-color:var(--dim);line-height:1.45}
+.recent-posts a:hover{color:var(--amber)}
+@container (max-width:440px){
+  .recent-posts{gap:16px}
+  .recent-posts li{grid-template-columns:1fr;gap:2px}
+}
 .block-philosophy{--signal:#d8c17c}
 .block-multipass{--signal:#ff845b}
 .block-nettsi{--signal:#57ddeb}

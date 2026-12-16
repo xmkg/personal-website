@@ -1,6 +1,6 @@
 ---
 fn: play
-at: 0x407000
+at: 0x407400
 size: 0x800
 # Compiled into site.elf but never called by main.
 hidden: true

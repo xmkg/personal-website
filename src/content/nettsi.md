@@ -1,6 +1,6 @@
 ---
 fn: nettsi
-at: 0x403e40
+at: 0x404240
 size: 0x640
 note: 2020–2022 · Allocation-free dispatch · 20 ns per packet for preprocessing
 tags: [C++20, C99 API, DPDK, Hyperscan, Deep packet inspection, Protocol classification, Allocation-free programming, Performance engineering, Engineering leadership]

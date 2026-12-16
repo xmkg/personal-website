@@ -842,13 +842,9 @@
         const edges = (i === 0 ? ' block-start' : '') + (i + 16 >= s.len ? ' block-end' : '');
         t += `<span class="o">${hx(s.at + i, 6)}</span> <span class="${block || ''}${edges}">${row.trimEnd()}</span>\n`;
       }
-      const bytes = document.createElement('details');
-      bytes.className = 'bytes';
-      const summary = document.createElement('summary');
-      summary.textContent = 'Inspect bytes';
+      const bytes = s.el.querySelector('.bytes');
       d.innerHTML = t;
-      bytes.append(summary, d);
-      s.el.append(bytes);
+      bytes.append(d);
       bytes.addEventListener('toggle', () => { geo = null; req(); });
     });
     memEl.addEventListener('mouseover', (e) => {

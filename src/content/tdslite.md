@@ -1,6 +1,6 @@
 ---
 fn: tdslite
-at: 0x404800
+at: 0x404c00
 size: 0x800
 range: true
 note: fits in here

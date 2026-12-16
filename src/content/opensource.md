@@ -1,7 +1,7 @@
 ---
 fn: opensource
 heading: opensource.diagnostics
-at: 0x405400
+at: 0x405800
 size: 0x400
 tags: [Python, Linux kernel, OpenStack, XFS, Hyperscan, Crash dump analysis, Performance profiling, Log analysis]
 ---
