@@ -15,7 +15,7 @@ import { cv } from '../data/cv';
 
 const url = site + 'cv/';
 const title = person.name + ' (Gilor) | Senior C++ Systems Engineer | CV';
-const description = 'Mustafa Kemal Gılor’s CV. C++ systems engineering at Canonical, technical leadership at Nettsi, virtualization, low-latency networking and embedded systems.';
+const description = 'Mustafa Kemal Gılor’s CV covers his work on Multipass at Canonical, the packet inspection engine at Nettsi and SQL Server on microcontrollers.';
 const profile = { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, description, url,
   mainEntity: { ...person, alumniOf: { '@type': 'CollegeOrUniversity', name: cv.education.school } } };
 const sections = ['Experience', 'Projects', 'Publications', 'Education', 'Skills'];
@@ -85,7 +85,7 @@ const sections = ['Experience', 'Projects', 'Publications', 'Education', 'Skills
       <h2>Projects</h2>
       {cv.projects.map(project => <article>
         <div class="row"><h3><a href={project.url}>{project.name}</a></h3><small>{project.role}</small></div>
-        <p>{project.description} {project.anchor && <a class="more" href={'/#' + project.anchor}>Inspect tdslite’s 2 KB region</a>}</p>
+        <p>{project.description} {project.anchor && <a class="more" href={'/#' + project.anchor}>Try the row streaming demo</a>}</p>
       </article>)}
     </section>
     <section id="publications">

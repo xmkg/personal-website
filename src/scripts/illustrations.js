@@ -27,9 +27,9 @@
         motion.beginElement();
       }
       describe([
-        'Packet 1. Suppose the dispatcher predicts HTTP. The HTTP classifier gets the first look.',
-        'HTTP rules itself out. TLS needs more bytes, so the flow keeps a pointer to the TLS classifier.',
-        'Packet 2 goes straight to TLS. This time there’s enough data to confirm the protocol. SSH never runs.'
+        'The dispatcher predicts HTTP, so the HTTP classifier sees packet 1 first.',
+        'HTTP rules itself out. TLS needs more bytes, so the dispatcher saves a pointer to the TLS classifier for this flow.',
+        'Packet 2 goes straight to the TLS classifier. It can now confirm TLS without running the SSH classifier.'
       ][i]);
     });
     motion.addEventListener('beginEvent', () => dot.classList.add('moving'));
@@ -65,11 +65,11 @@
         ? 'physical offset · ' + physical + ' KiB' : 'no physical mapping';
       figure.querySelector('output').textContent = offset + ' KiB';
       slider.setAttribute('aria-valuetext', offset + ' KiB');
-      if (!mapped) describe('The mapping ends here. None of the requested 4 KiB belong to the buffer.');
-      else if (mapped < 4) describe('Only ' + mapped + ' KiB remain in the second mapping. The last ' + (4 - mapped) + ' KiB fall outside the buffer.');
-      else if (wrap) describe('One contiguous read spans ' + first + ' KiB of page D and ' + wrap + ' KiB of page A.');
-      else if (offset >= 16) describe('Offsets ' + offset + ' KiB and ' + physical + ' KiB address the same four KiB of physical memory.');
-      else describe('All 4 KiB fit in the first mapping. Move the offset past 12 KiB to cross into the second.');
+      if (!mapped) describe('The read starts just past the second mapping. All 4 KiB fall outside the buffer.');
+      else if (mapped < 4) describe('The read extends ' + (4 - mapped) + ' KiB past the end of the second mapping.');
+      else if (wrap) describe('One read takes ' + first + ' KiB from the end of page D and ' + wrap + ' KiB from the start of page A.');
+      else if (offset >= 16) describe('Offsets ' + offset + ' KiB and ' + physical + ' KiB point to the same 4 KiB of physical memory.');
+      else describe('All 4 KiB fit in the first mapping. Try an offset of 14 KiB to read across the boundary.');
     }
     slider.addEventListener('input', draw);
     function drag(e) {
@@ -119,7 +119,7 @@
       memory.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
       find('[data-slots]').textContent = count + (count === 1 ? ' row' : ' rows');
       find('[data-ram]').textContent = format(capacity) + ' B / 2 KiB RAM';
-      describe('Simulated stream. Each block holds one row. The callback processes one row at a time, and the same buffer fills again.');
+      describe('In this simulation each block holds one row. Once on_row() has processed every row in the buffer, the next batch fills it again.');
       draw();
     }
 

@@ -12,7 +12,7 @@ export const person = {
   image,
   jobTitle: 'Software Engineer',
   worksFor: { '@type': 'Organization', name: 'Canonical', url: 'https://canonical.com/' },
-  description: 'C++ systems engineer at Canonical and indie game developer working on virtualization, networking and game engines.',
+  description: 'Mustafa Kemal Gılor is a C++ systems engineer on Canonical’s Multipass team, the technical founder of Nettsi and the author of tdslite. He’s building an MMORPG in Rust.',
   birthPlace: 'Izmir, Turkey',
   knowsAbout: ['C++', 'Systems programming', 'Virtualization', 'Embedded systems', 'Game development'],
   sameAs: [

@@ -5,8 +5,8 @@ export function GET() {
   // Editorial dates only. Rebuilding unchanged content shouldn't change lastmod.
   const posts = articles.map(post => ({ path: post.href, modified: post.modified ?? post.date }));
   const paths = [
-    { path: '/', modified: '2026-12-16' },
-    { path: '/cv/', modified: '2026-12-15' },
+    { path: '/', modified: '2026-12-29' },
+    { path: '/cv/', modified: '2026-12-29' },
     { path: '/engineering/', modified: posts.map(p => p.modified).sort().at(-1) },
     ...posts,
   ];

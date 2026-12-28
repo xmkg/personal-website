@@ -7,4 +7,4 @@ hidden: true
 note: nothing calls this function
 ---
 
-You found it anyway. Nothing to play here yet, but I'd like to hear from people who read disassembly for fun: [mustafagilor@gmail.com](mailto:mustafagilor@gmail.com)
+You found it anyway. There’s nothing to play here yet. If you read disassembly for fun, drop me a line at [mustafagilor@gmail.com](mailto:mustafagilor@gmail.com).

@@ -3,8 +3,8 @@ const concurrency = 'Multithreading, synchronization, asynchronous I/O';
 const systems = 'memory management, virtual memory, IPC, shared memory, reverse engineering';
 
 export const cv = {
-  role: 'Senior C++ Systems Engineer · Systems Architecture & Technical Leadership',
-  summary: 'I specialize in systems programming, low-latency networking and performance engineering. At Canonical, I designed Multipass’s Windows backend. As Nettsi’s technical founder and Head of Engineering, I led a team of 30 and wrote the core of a production deep packet inspection engine. I co-authored CMake Best Practices.',
+  role: 'Senior C++ Systems Engineer',
+  summary: 'I work on virtualization and low-latency networking in C++. At Canonical, I designed and built the Windows backend for Multipass. As Nettsi’s technical founder and Head of Engineering, I led a team of 30 and wrote the core of our production deep packet inspection engine. I co-authored CMake Best Practices.',
   contacts: [
     ['mustafagilor@gmail.com', 'mailto:mustafagilor@gmail.com'],
     ['github.com/xmkg', 'https://github.com/xmkg'],
@@ -18,28 +18,28 @@ export const cv = {
         {
           title: 'Multipass · Desktop Engineering', dates: 'Dec 2024 – Present',
           achievements: [
-            'Independently specified, designed and built the Multipass backend for all Windows editions, including Home, using Microsoft’s Host Compute System (HCS), Host Compute Networking (HCN) and Virtual Disk APIs.',
-            'Reverse engineered WSL to enable DHCP on VM networks using undocumented HCN flags. Implemented VM snapshots and migration from the previous Hyper-V backend.',
-            'Built the CLI end-to-end testing framework and upgrade harness used to verify Linux, macOS and Windows releases. Wrote nearly all the upgrade tests. The initial suite covered 23 scenarios.',
-            'Integrated the suite into CI where runners support nested virtualization. It caught a change in OVMF firmware size from 2 MB to 4 MB that prevented suspended VMs from resuming after an upgrade.',
-            'Proposed and completed the migration of 11 dependencies to vcpkg, including QEMU, Qt and libssh. Replaced custom forks, submodules and FetchContent builds with ports, overlays and triplets to simplify onboarding and track dependencies for a software bill of materials (SBOM).',
-            'Reduced CI test failures by 25% by fixing flaky tests across all three platforms.',
-            'Interview and onboard engineers. Teach the team how to test and debug Multipass and its HCS backend.',
+            'Independently specified, designed and built a Multipass backend for every Windows edition, including Home. Used Microsoft’s Host Compute System (HCS), Host Compute Networking (HCN) and Virtual Disk APIs.',
+            'Reverse engineered WSL to find the undocumented HCN flags that enable DHCP. Implemented snapshots and a migration path from Hyper-V that preserves the original VM.',
+            'Built the end-to-end CLI and upgrade test frameworks for Linux, macOS and Windows releases. Wrote nearly all the upgrade tests, starting with a suite of 23 scenarios.',
+            'Added the suite to CI on runners with nested virtualization. The tests caught a firmware change that prevented suspended VMs from resuming after an upgrade. The OVMF image had grown from 2 MB to 4 MB.',
+            'Proposed the move to vcpkg and migrated 11 dependencies, including QEMU, Qt and libssh. Replaced forks, submodules and FetchContent builds with ports, overlays and triplets to simplify setup and track dependencies for the software bill of materials (SBOM).',
+            'Fixed flaky tests across all three platforms, cutting CI test failures by 25%.',
+            'Interview candidates and train engineers to test and debug Multipass and its HCS backend.',
           ],
           tools: 'C++17/20/23, Python, CMake, gRPC, Qt, vcpkg, Hyper-V, QEMU, LXD, GTest, pytest',
         },
         {
           title: 'Sustaining Engineering', dates: 'Jun 2022 – Dec 2024',
           achievements: [
-            'Resolved L3 escalations involving Ubuntu, Juju, MAAS and OpenStack (Nova, Neutron and Keystone), including kernel crashes and regional outages.',
-            'Used kernel traces to isolate an XFS regression during PDF generation. Changing how MinIO stored metadata resolved the I/O spikes.',
+            'Handled L3 escalations for Ubuntu, Juju, MAAS and OpenStack (Nova, Neutron and Keystone). Resolved kernel crashes and regional outages.',
+            'Traced I/O spikes during PDF generation to an XFS regression. Changing how MinIO stored metadata stopped the spikes.',
             'Fixed an LDAP connection leak upstream in OpenStack Keystone. Backported fixes through Ubuntu’s Stable Release Update process.',
-            'Co-developed hotkdump, expanding a colleague’s Linux kernel crash dump analyzer with debuginfod support, HTML reports and Snap packaging.',
-            'Rewrote Searchkit’s timestamp search. A separate Hyperscan prototype for hotsos cut analysis time for one large diagnostic report from 36 minutes to under seven.',
+            'Co-developed hotkdump, a Linux kernel crash dump analyzer. Added debuginfod support, HTML reports and Snap packaging to a colleague’s prototype.',
+            'Rewrote Searchkit’s timestamp search. In a separate hotsos prototype, Hyperscan cut analysis time for one large diagnostic report from 36 minutes to under seven.',
           ],
           details: [
-            'Served as the sole weekend escalation engineer on a monthly rotation. Investigated production incidents using kernel crash dumps, traces and large log files.',
-            'Benchmarked the search backend against test fixtures and large customer reports. I also designed a domain-specific language to simplify hotsos diagnostic scenarios. Both remained prototypes.',
+            'Covered weekend escalations solo on a monthly rotation. Investigated incidents using kernel crash dumps, traces and logs.',
+            'Benchmarked the experimental search backend on test fixtures and large customer reports. Also prototyped a domain-specific language for writing hotsos diagnostic scenarios.',
           ],
           tools: 'Python, GDB, kdump, Valgrind, strace, BPF, Wireshark, dpkg, quilt',
         },
@@ -50,14 +50,14 @@ export const cv = {
       roles: [{
         title: 'Technical Founder & Head of Engineering', dates: 'Jan 2020 – Jun 2022',
         achievements: [
-          'Reported directly to the CEO and made the final technical decisions on US$20 million in contracts. Designed the hiring process, interviewed 100+ candidates and built a team of 30 engineers and QA specialists.',
-          'Defined technical requirements with stakeholders, designed the deep packet inspection engine and wrote its C++20 classifier core, dispatcher and plugin system.',
+          'Reported to the CEO and made the final technical decisions on US$20 million in contracts. Designed the hiring process, interviewed over 100 candidates and built a team of 30 engineers and QA specialists.',
+          'Defined requirements with stakeholders and designed the deep packet inspection engine. Wrote its C++20 classifier core, dispatcher and plugin system.',
           'Reduced per-flow state by 72%, from 1,400 to 396 bytes, saving about 1 GB per million concurrent flows.',
-          'Rewrote the packet preprocessor to handle 45 protocols and nested tunnels without per-packet heap allocation. It averaged 20 ns per packet, roughly 20× faster than the previous implementation.',
-          'Built and ran the company’s IT infrastructure and CI/CD pipelines. Cut developer onboarding time by three weeks with shared CMake tooling.',
+          'Rewrote the packet preprocessor to handle 45 protocols and nested tunnels without per-packet heap allocation. In benchmarks it averaged 20 ns per packet, about 20× faster than the previous version.',
+          'Cut three weeks from developer onboarding with shared CMake tools. Built and ran the company’s IT infrastructure and CI/CD pipelines.',
         ],
         details: [
-          'Initially managed all technical staff directly. As the team grew, I hired software architects to manage smaller teams. Conducted performance reviews and made staffing decisions.',
+          'Managed all technical staff directly at first, then hired software architects to lead smaller teams. Conducted performance reviews and made staffing decisions.',
         ],
         tools: 'C++20, DPDK, Hyperscan, Python, CMake, Conan, Docker, GitLab CI',
       }],
@@ -67,10 +67,10 @@ export const cv = {
       roles: [{
         title: 'Senior Product Development Engineer · Cyber Security', dates: 'Mar 2018 – Jan 2020',
         achievements: [
-          'Built a zero-copy SIP stack and a stateful Boost.Asio proxy that translates between UDP and TLS. Implemented a double-mapped circular buffer with memfd_create and mmap so reads and writes stay contiguous across the wraparound boundary.',
-          'Cut gateway startup time by three minutes by replacing the JVM-based Apache Ignite client with the native C++ thin client.',
+          'Built a zero-copy SIP stack and a stateful Boost.Asio proxy that translates SIP between UDP and TLS. Used memfd_create and mmap to map the circular buffer twice so reads and writes stay contiguous across its end.',
+          'Replaced Apache Ignite’s JVM-based client with its native C++ thin client, cutting three minutes off gateway startup.',
           'Improved firewall performance 20× by tuning PostgreSQL queries, tables and indexes.',
-          'Designed the licensing framework with RSA signatures and per-feature capacity limits. Built a messaging framework for C++ and Java and co-developed active-active redundancy.',
+          'Designed the licensing system with RSA signatures and per-feature capacity limits. Built a messaging framework for C++ and Java and helped implement active-active redundancy.',
         ],
         tools: 'C++17, Boost.Asio, Linux, PostgreSQL, Protobuf, Apache Kafka, Apache Ignite, ZeroMQ',
       }],
@@ -80,23 +80,23 @@ export const cv = {
       roles: [{
         title: 'Software & Embedded Systems Engineer', dates: '2017 – 2018',
         achievements: [
-          'Built the parking management software used for years by the valet service at İzmir Adnan Menderes Airport.',
-          'Prototyped a monitoring system for a hotel in Gaziemir. Wrote the Arduino PLC firmware and a C# desktop application to monitor HVAC, pumps, fire alarms, backup generators, water levels and utility meters.',
+          'Wrote the parking software that the valet service at İzmir Adnan Menderes Airport used for years.',
+          'Prototyped a monitoring system for a hotel in Gaziemir. Wrote Arduino PLC firmware and a C# desktop app to monitor HVAC, pumps, fire alarms, backup generators, water levels and utility meters.',
         ],
-        details: ['Developed a 3-D Secure payment integration and a prototype for synchronizing MySQL and SQL Server on data changes.'],
+        details: ['Integrated 3-D Secure payments and prototyped a tool to synchronize MySQL and SQL Server whenever data changed.'],
         tools: 'C++, C#, WPF, MySQL, Arduino, Modbus, Ethernet',
       }],
     },
   ],
   projects: [
     { name: 'tdslite', role: 'Author', url: 'https://github.com/tdslite/tdslite', anchor: 'tdslite',
-      description: 'Wrote a header-only C++11 driver for Microsoft SQL Server with no external dependencies. It implements TDS directly and streams rows through a fixed buffer on microcontrollers with 2 KB of RAM.' },
+      description: 'Wrote a header-only C++11 driver for Microsoft SQL Server with no external dependencies. It implements TDS and streams rows through a fixed buffer on microcontrollers with 2 KB of RAM.' },
     { name: 'Independent MMORPG', role: 'Technical direction', url: '/engineering/',
-      description: 'I design the Rust/wgpu engine, set performance targets and verify the results. AI agents write all the code. I directed a local Mesa optimization that cut runtime for 60 rendering tests by 72%, from 152 to 43 seconds with a warm cache.' },
+      description: 'I design the Rust engine and its wgpu renderer, set performance targets and verify the results. AI agents write all the code. Under my direction they patched our local copy of Mesa to cache shader stages. With a warm cache, this cut the time for 60 rendering tests by 72%, from 152 to 43 seconds.' },
     { name: 'Nexus', role: 'Author', url: 'https://github.com/madturks/nexus',
       description: 'Built a C++20 networking library for massively multiplayer games using MsQuic and FlatBuffers.' },
   ],
-  publication: { title: 'CMake Best Practices', url: 'https://ieeexplore.ieee.org/document/10163528', credit: 'Co-author · Packt Publishing, 2022', description: 'A practical guide to writing maintainable build systems with modern CMake.' },
+  publication: { title: 'CMake Best Practices', url: 'https://ieeexplore.ieee.org/document/10163528', credit: 'Co-author · Packt Publishing, 2022', description: 'How to write and maintain build systems with modern CMake.' },
   education: { school: 'Cyprus International University', dates: 'Sep 2012 – Feb 2017', degree: 'BSc in Computer Engineering · Honour Student · CGPA 3.33/4.00' },
   // The optional third column replaces the row in print. A null value merges it into another row.
   skills: [

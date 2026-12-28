@@ -2,22 +2,22 @@
 fn: nettsi
 at: 0x404240
 size: 0x640
-note: 2020–2022 · Allocation-free dispatch · 20 ns per packet for preprocessing
-tags: [C++20, C99 API, DPDK, Hyperscan, Deep packet inspection, Protocol classification, Allocation-free programming, Performance engineering, Engineering leadership]
+note: Technical founder and Head of Engineering · 2020–2022
+tags: [C++20, C99 API, DPDK, Hyperscan, Deep packet inspection]
 ---
 
-As Nettsi’s technical founder, I designed the deep packet inspection engine, wrote the hiring exam and picked out our development machines. I interviewed over 100 candidates and led a team of 30 as Head of Engineering.
+At Nettsi I designed the deep packet inspection engine, wrote the hiring exam and picked out our development machines. I interviewed over 100 candidates and led a team of 30 engineers and QA specialists.
 
-I wrote its classifier core, plugin infrastructure and dispatcher. One of the more interesting problems was deciding which code *not* to run. I built the dispatch table ahead of time and allocated classifier state once per flow. Dispatching a packet requires no heap allocation.
+I wrote the classifier core, plugin system and dispatcher. The interesting part was deciding which classifiers a packet could skip.
 
-The dispatcher tries the predicted protocol first and skips classifiers that have already ruled themselves out. If a classifier needs another packet to make up its mind, the engine remembers its function pointer. The next packet goes straight to that classifier.
+The dispatcher tries the predicted protocol first. Once a classifier rules itself out, it won’t see another packet from that flow. If it needs more data, the engine saves its function pointer and sends the next packet straight to it.
 
 <!-- illustration -->
 
-Replacing our Aho–Corasick matcher with Hyperscan cut postclassification time from 79 microseconds to 38 nanoseconds in a microbenchmark using a randomly generated 32-character hostname.
+I built the dispatch table ahead of time and allocated classifier state once per flow. The dispatcher makes no heap allocations. I also cut the state per flow from 1,400 to 396 bytes. At a million concurrent flows that saves about 1 GB.
 
-My last project there was a ground-up rewrite of the packet preprocessor. It decodes 45 protocols and handles tunnels inside tunnels without touching the heap. Everything lives on the stack, and the result structure takes about 500 bytes.
+For postclassification, I benchmarked our Aho–Corasick matcher against Hyperscan on a randomly generated 32-character hostname. In that microbenchmark, switching to Hyperscan cut the time from 79 microseconds to 38 nanoseconds.
 
-In benchmarks, the rewrite averaged 20 nanoseconds per packet, roughly 20× faster than its predecessor.
+My last project there was a rewrite of the packet preprocessor. It decodes 45 protocols and handles tunnels inside tunnels. Everything fits on the stack, with about 500 bytes for the result. In benchmarks it averaged 20 nanoseconds per packet, roughly 20× faster than the old version.
 
 The engine is still in production.

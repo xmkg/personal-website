@@ -54,8 +54,8 @@ const bare = (url: string) => url.replace(/^https?:\/\//, '');
 import { site, person } from '../data/person';
 import SiteHead from '../components/SiteHead.astro';
 import Social from '../components/Social.astro';
-const title = 'Mustafa Kemal Gılor (Gilor) | Software Engineer & Indie Game Developer';
-const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software at Canonical and develops games. He’s the technical founder of Nettsi and the author of tdslite.';
+const title = 'Mustafa Kemal Gılor (Gilor) | C++ Systems Engineer & Indie Game Developer';
+const description = 'I’m Mustafa Kemal Gılor. I built the Windows backend for Multipass at Canonical, wrote tdslite and now spend my spare time building an MMORPG in Rust.';
 ---
 <!DOCTYPE html>
 <html lang="en" prefix="og: http://ogp.me/ns#">
@@ -143,7 +143,7 @@ const description = 'Mustafa Kemal Gılor (Gilor) builds virtualization software
               </Fragment>
             ) : (
               <Fragment>
-                {s.range && <p class="range" aria-hidden="true">{hex(s.at)}–{hex(s.at + s.size - 1)} · {kb(s.size)}</p>}
+                {s.range && <p class="range">{hex(s.at)}–{hex(s.at + s.size - 1)} · {kb(s.size)}</p>}
                 <h2 class="t" id={hid} data-out><span class="sym">{s.fn}</span><wbr />{heading.slice(s.fn.length)}:</h2>
                 {s.fn === 'recent' && (
                   <Fragment>

@@ -3,26 +3,27 @@ title: I don’t write the code on this project.
 series: Building an MMORPG with AI agents
 accent: this project.
 date: "2026-12-15"
+modified: "2026-12-29"
 keywords: [Rust, Game engines, MMORPG, AI agents, Unreal Engine]
-description: I wanted to figure out how much damage a warrior should deal. Somehow I ended up with six AI agents working around the clock on a game engine.
-lead: I’m building a multiplayer RPG in Rust. AI agents write every line of code. I choose the architecture, set the constraints and decide which changes make it into the game.
+description: I started with a spreadsheet to work out how much damage a warrior should deal. Now I have six AI agents writing a game engine in Rust.
+lead: Six AI agents write every line of code for my MMORPG. I design the engine, set the constraints and decide what goes into the game. Sometimes that means staring at two screenshots trying to spot the difference.
 cover: /assets/engineering/dawn.png
-alt: Sunrise through a bank of fog above the roofs of a market square
-caption: Testing sunlight in fog. Two agents once sent me a comparison of a lighting effect I couldn’t see.
-nextNote: Next up, how I keep six agents working together when the conversation they started with is long gone.
+alt: The sun rises over a foggy market square with patches of snow between the stalls.
+caption: Testing sunlight in volumetric fog.
+nextNote: In the next post I’ll show how I pick up where I left off with six fresh agent sessions.
 ---
 
-I used to lead 30 engineers and QA specialists at [Nettsi](/#nettsi). I still ask the same question when someone says “done.” What did you actually check?
+An agent once sent me a pair of screenshots with sun rays switched on in one and off in the other. I couldn’t tell which was which.
 
-In the case of the sun rays, the worker had checked whether the pixel values changed. The lead agent sent me the comparison without looking at it.
+“What did you actually check?” I used to ask that a lot when I led a team of 30 engineers and QA specialists at [Nettsi](/#nettsi). I still do.
 
-## How I ended up here
+The worker had checked that the pixel values changed. The lead agent had forwarded the screenshots without looking at them.
 
-I started developing Knight Online server emulators before I went to university. I spent a good chunk of my university years working on them, too.
+## The arena
 
-I’d always wanted to make an MMORPG of my own. Towards the end of 2024, I figured it was about time I did something about it.
+I started writing Knight Online server emulators before university and spent a good chunk of my time there working on them. I’d always wanted to make my own MMORPG. In late 2024 I finally got around to it.
 
-My first exercise in Unreal Engine 5 was to recreate an arena I knew particularly well from a game I used to play.
+My first exercise in Unreal Engine 5 was to recreate an arena I knew by heart from a game I used to play.
 
 <figure class="arena-shot">
   <a href="/assets/engineering/arena-courtyard.png"><img src="/assets/engineering/arena-courtyard.png" width="1920" height="1080" loading="lazy" alt="A stone fountain between the temple steps and the iron gates of the arena, with cliffs rising behind the walls"/></a>
@@ -33,34 +34,30 @@ My first exercise in Unreal Engine 5 was to recreate an arena I knew particularl
   </details>
 </figure>
 
-I have a tendency to get carried away with details. A couple of months later, I was still working on the arena. I didn’t feel any closer to having a game I could play. Eventually I lost interest and took a few months off.
+A couple of months later I was still fiddling with the arena. I didn’t feel any closer to having a game I could play. I lost interest and took a few months off.
 
-The second time around, I decided to get the core gameplay mechanics out of the way first.
+When I came back, I started with gameplay. I spent the better part of a year learning Unreal’s Gameplay Ability System, animation blueprints, materials and behavior trees.
 
-I spent the better part of a year learning Unreal’s Gameplay Ability System, animation blueprints, materials, behavior trees and what have you.
+Around the time I moved to UE 5.8, I tried using an AI agent for some Blueprint work. We went back and forth quite a bit on how to design and implement a transactional inventory system.
 
-Around the time I migrated the project to UE 5.8, I started experimenting with AI. I used it for some Blueprint work. The agent and I also went back and forth quite a bit on the design and implementation of the transactional inventory system.
+## How much damage should a warrior deal?
 
-Once I had a working gameplay loop, I had to decide how much damage a warrior should deal.
+Once I had a working gameplay loop, I had to decide how much of a warrior’s damage should come from his equipment. I also wanted a skill he learned at level 15 to be worth a slot on his hotbar at level 60.
 
-How much of it should come from his equipment? How do I make sure a skill he learns at level 15 is still worth having on his hotbar at level 60?
-
-Turns out this is ridiculously difficult to get right.
-
-I bought a book on game balance and started playing around with formulas in Excel. I moved the simulations over to Python when things got complicated. Then I ended up with a dedicated balance editor written in TypeScript, complete with an expression editor, combat simulators and revision history.
+I bought a book on game balance and started playing around with formulas in Excel. When the simulations got unwieldy, I moved them to Python. By the time I was done, I had a TypeScript app with an expression editor, combat simulators and revision history.
 
 <figure>
   <a href="/assets/engineering/balance-editor.png"><img src="/assets/engineering/balance-editor.png" width="1280" height="810" loading="lazy" alt="Balance editor showing the damage budget and individual skills of a level 60 warrior"/></a>
   <figcaption>My level 60 warrior. The target was 1,500 damage per second. The simulator reckons he can manage 1,596. <a href="/assets/engineering/balance-editor.png">Full size ↗</a></figcaption>
 </figure>
 
-I still have thirteen revisions of the original workbook. Revision 12 has a particularly interesting property. The damage curve I was using to validate the warrior’s ability kit was derived from the very same ability kit.
+I still have thirteen revisions of the Excel workbook. In revision 12, I checked the warrior’s abilities against a target damage curve I’d calculated from those same abilities.
 
-It occurred to me that I already had a perfectly good playground for these experiments. I knew Knight Online inside out, I had the source code and I could actually play the damn thing to see how my changes felt.
+It occurred to me that I already had a perfectly good place to try out these formulas. I knew Knight Online inside out, I had the source code and I could actually play the damn thing to see how the changes felt.
 
-I decided to port the old codebase to Rust, starting with the client. I handed that job to a single agent and was genuinely surprised by how little guidance it needed. We ported the server next.
+I asked a single agent to port the client to Rust. I was surprised by how little guidance it needed. We ported the server next.
 
-Then I realized this was exactly how I wanted my game to look. I’d been fighting Unreal to get that early-2000s MMORPG look and here I was, sitting on a modern implementation of an early-2000s MMORPG.
+I’d been fighting Unreal to get the look of an early-2000s MMORPG. Now I had one running in Rust.
 
 <figure class="preset-shot">
   <fieldset>
@@ -72,40 +69,36 @@ Then I realized this was exactly how I wanted my game to look. I’d been fighti
       <img src="/assets/engineering/moradon-lights-on.png" width="1280" height="800" loading="lazy" alt="Warm lamplight picks out the carving on the post, the red awning and the cobblestones below"/>
     </div>
   </fieldset>
-  <figcaption>Switch the lighting off and watch the carved post. The lamp still glows. It just stops lighting anything.</figcaption>
+  <figcaption>Watch the carved post as you switch the lighting off. The lamp still glows. It just stops lighting anything.</figcaption>
 </figure>
 
-I was also having second thoughts about how well Unreal’s Iris replication system would work at the scale I had in mind. By the time Epic [announced that Blueprints wouldn’t be making it into UE6](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6), I was already having a great deal of fun adding dynamic shadows, ground-truth ambient occlusion and volumetric fog to the renderer. That announcement was the last nail in the coffin.
+I had doubts about how well Unreal’s Iris replication system would handle the number of players I had in mind. Meanwhile I was having a great deal of fun adding dynamic shadows, ground-truth ambient occlusion and volumetric fog to the Rust renderer.
 
-I had complete control over the rendering pipeline, the networking stack and the simulation. Why not turn my balance playground into [the engine for my own game](/#engine)?
+When Epic [announced that Blueprints wouldn’t make it into UE6](https://www.unrealengine.com/news/an-update-on-blueprints-and-the-path-to-ue6), that settled it for me. With the Rust port I controlled the renderer, networking and simulation. My test bed for damage formulas became [the engine for my own game](/#engine).
 
 ## One lead and five workers
 
-As the list of things I wanted to build grew, I started wondering why the UI had to wait for shadows. The two barely touched the same code. So I started running several agents in parallel.
+I couldn’t see why the UI had to wait for shadows. The two barely touched the same code, so I started running agents in parallel. The original agent became the lead. I discussed the architecture with it, reported bugs and asked it to coordinate the other agents.
 
-That worked rather well until I had to integrate all the branches.
+I’d asked the lead to batch compatible changes for testing. At one point we ran roughly 35 branches through the integration suite one at a time, at about 13 minutes apiece. That’s seven and a half hours of testing.
 
-At one point we ran roughly 35 branches through the integration test suite individually, at about 13 minutes apiece. That’s seven and a half hours of testing. I’d already asked the lead to batch compatible changes.
+Another time I was waiting for a playable build. The agent had scheduled it for when the integration queue emptied, then kept adding work to the queue.
 
-On another occasion, I was waiting for a playable build. The agent responsible for producing it had scheduled the build for when the integration queue emptied and kept adding more work to the queue.
+When the queue finally emptied, the script waiting for it was matching its own command line with `pgrep`.
 
-When the queue finally emptied, the script waiting for it to empty was matching its own command line with `pgrep`.
+## What belongs in Git
 
-By then, the original agent was already acting as the lead. We’d accumulated quite a bit of know-how over the course of our sessions. I’d go to it for progress updates, report bugs, discuss architectural decisions and have it coordinate the work with the other agents.
+The lead and I had spent weeks working out how to do things and why. Most of that lived in a conversation that would eventually get summarized to make room in the context window.
 
-The more I learned about what goes into an LLM’s context window, the less comfortable I became with how much of that knowledge lived in a conversation. You spend weeks establishing how you want things done and why, and eventually the whole thing gets summarized to make room for more conversation.
+I wanted to be able to kill every agent, start fresh sessions and carry on where we left off.
 
-I wanted to be able to kill every single agent working on the project, start fresh sessions and carry on where we left off.
+We still talk in chat. The tasks, bugs, design decisions, test results and the discussions behind them go on a board backed by Markdown files in Git.
 
-I now work with the lead in chat and through an engineering board backed by Markdown files in Git. Tasks, bug reports, design decisions, test results and the discussions that led to them all live there.
+I got tired of reminding agents of rules I’d written down for the sole purpose of never having to remind them again. Now the board checks whatever it can. If an agent says a branch has been merged into `main`, the board can ask Git.
 
-I also got tired of reminding agents of rules I’d written down for the sole purpose of never having to remind them again.
+I spend more time on awkward cases when I write a spec, too. If two players try to pick up the same item and one disconnects, who gets it? I’d like us to agree while we’re still designing the inventory system. That habit has carried over into my day job.
 
-Anything that can be proven deterministically should be. If an agent says a branch has been merged into `main`, the board can ask Git.
-
-I spend more time working through awkward cases when I write specifications, too. If two players try to pick up the same item and one disconnects, I’d like us to agree on who gets it while we’re still designing the inventory system. That habit has carried over into my day job.
-
-I review every architectural decision. There’s usually quite a bit of pushback involved. I keep an eye on what the agents are doing and dive into the code when something looks off.
+I review every architectural decision, usually with quite a bit of back and forth. When something looks off, I read the code.
 
 Sometimes all I need to know is where they got their numbers. An agent once profiled my gameplay sessions and concluded that character instancing wasn’t worth implementing on my machine.
 
@@ -115,16 +108,8 @@ We have dedicated crowd benchmarks now.
 
 ## Do I miss writing code?
 
-Not that much, surprisingly.
+Much less than I expected. I’d happily start another project this way.
 
-I have one lead agent and five workers running around the clock. The whole operation costs me $200 a month, excluding the electricity bill. I reckon I’ve accomplished more in the last two months than I could’ve managed in two years working alone.
+One lead and five workers run around the clock for $200 a month, plus electricity. I reckon I’ve done more in the last two months than I could’ve managed in two years on my own.
 
-Would I start another project this way? Absolutely. Particularly with the setup I have today.
-
-Delegation has bought me free time. I can focus on the things I want to build instead of having to lay every single brick by hand.
-
-I still get the same joy out of seeing something I’ve designed come to life as I would if I’d written it myself. The architecture, the way the game behaves, the way it looks and the occasionally unreasonable lengths we go to save a millisecond on a Celeron are all very much my doing.
-
-Besides, I’ve wanted to make an MMORPG for the better part of my life.
-
-I’m finally getting around to it.
+I still get the same kick out of playing something I designed. I decide how the game looks and behaves, and now I have more time to spend on the parts I enjoy. Sometimes I spend it going to unreasonable lengths to save a millisecond on a Celeron.

@@ -1,4 +1,4 @@
-export const description = 'Engineering notes by Mustafa Kemal Gılor on systems programming, virtualization and game development.';
+export const description = 'Mustafa Kemal Gılor writes about debugging virtual machines at Canonical and building an MMORPG in Rust.';
 export const feed = '/engineering/rss.xml';
 
 interface ArticleModule {

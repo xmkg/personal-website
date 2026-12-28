@@ -3,50 +3,48 @@ fn: multipass
 at: 0x402b00
 size: 0x1740
 note: Canonical · December 2024–present
-tags: [C++23, Hyper-V, HCS, HCN, QEMU, DNS, SSH, vcpkg, Virtualization, CI/CD, End-to-end testing]
+tags: [C++23, Hyper-V, HCS, HCN, QEMU, DNS, SSH, vcpkg]
 link: https://github.com/canonical/multipass
 ---
 
-Multipass runs Ubuntu VMs on Linux, macOS and Windows. I work on the daemon, networking, builds and release testing.
+Multipass runs Ubuntu VMs on Linux, macOS and Windows. I work on the daemon, networking, the build system and release tests.
 
 <h3 class="mp-symbol" data-out>multipass::virtualization()</h3>
 
-As soon as I joined the team, I was asked to get Multipass running on Windows Home so we could eventually ditch VirtualBox. That was the entire spec.
+My first assignment was to get Multipass running on Windows Home so we could eventually drop VirtualBox. That was the entire spec.
 
-I had a working prototype in a month. By then I’d written about 80% of the backend’s core code. The remaining 20% took four months.
+A month in, I had a working prototype and about 80% of the core code. The remaining 20% took four months.
 
-I ended up reverse engineering WSL just to get a VM an IP address. Almost every Host Compute System example I could find dealt with containers. The Host Compute Networking (HCN) flags that controlled DHCP were undocumented. WSL obviously knew how to do it, but Microsoft hadn’t open-sourced it yet.
+I ended up reverse engineering WSL just to get a VM an IP address. Almost every example I could find for Microsoft’s Host Compute System (HCS) dealt with containers. The Host Compute Networking (HCN) flags for DHCP were undocumented. WSL knew how to do it, but Microsoft hadn’t open-sourced it yet.
 
-I implemented [virtual disk snapshots](https://github.com/canonical/multipass/pull/4722) to match Hyper-V’s snapshot behavior. I also built [a migration path from the old Hyper-V backend](https://github.com/canonical/multipass/pull/5160). You keep the original stopped VM until you’re happy with the copy.
+I implemented [virtual disk snapshots](https://github.com/canonical/multipass/pull/4722) to match Hyper-V’s behavior. I also wrote the [migration code for the old Hyper-V backend](https://github.com/canonical/multipass/pull/5160). It copies your stopped VM to HCS and leaves the original intact in case you need to roll back.
 
-The [backend I designed and built](https://github.com/canonical/multipass/pull/4080) for Multipass 1.17 works on every edition of Windows and supports all Multipass features out of the box.
+The [HCS backend I designed and built for Multipass 1.17](https://github.com/canonical/multipass/pull/4080) supports every Multipass feature on all editions of Windows.
 
 <h4 class="mp-subheading" data-out>VM hostnames on Windows</h4>
 
-I wanted to SSH into [devbox.multipass.local](https://github.com/canonical/multipass/pull/5569) without looking up its IP address. That involved writing an [authoritative DNS server](https://github.com/canonical/multipass/pull/5566), integrating it with the [Windows Name Resolution Policy Table](https://github.com/canonical/multipass/pull/5567) and [configuring DNS on the virtual networks](https://github.com/canonical/multipass/pull/5568).
+I wanted to SSH into [devbox.multipass.local](https://github.com/canonical/multipass/pull/5569) without looking up its IP address. I wrote an [authoritative DNS server](https://github.com/canonical/multipass/pull/5566) and used the [Windows Name Resolution Policy Table](https://github.com/canonical/multipass/pull/5567) to direct queries to it. I also [configured DNS on the virtual networks](https://github.com/canonical/multipass/pull/5568).
 
 <h4 class="mp-subheading" data-out>VM boot time</h4>
 
-One of my favorite optimizations was [shaving about 50 seconds off VM boot time](https://github.com/canonical/multipass/pull/5222) by removing a virtual serial port. We’d attached it for troubleshooting. Linux was printing kernel messages at 9,600 baud.
+We’d attached a virtual serial port for troubleshooting. Linux was printing kernel messages to it at 9,600 baud. [Removing the port cut about 50 seconds off boot time](https://github.com/canonical/multipass/pull/5222).
 
 <details class="mp-topic">
 <summary data-out>multipass::reliability()</summary>
 
 We once shipped a version of QEMU that could segfault looking for a comma.
 
-This was Multipass 1.16.4 on macOS. I traced the crash to [a missing `#include <string.h>`](https://github.com/canonical/multipass/pull/5348) in QEMU’s build system.
+This was Multipass 1.16.4 for macOS. I traced the crash to [a missing `#include <string.h>`](https://github.com/canonical/multipass/pull/5348) in QEMU’s build system. The check found `strchrnul` in the SDK but missed the availability annotation in the header. On macOS versions older than 15.4, the weakly linked symbol resolved to a null pointer.
 
-The build found `strchrnul` in the SDK. It missed the availability annotation in the header. On macOS versions older than 15.4, the weakly linked symbol resolved to a null pointer.
+I forced the build to include the header. The check failed, so QEMU used its own implementation. I didn’t have to patch QEMU. I also made [unguarded calls to newer macOS APIs a build error](https://github.com/canonical/multipass/pull/5343) across Multipass and our vcpkg dependencies.
 
-I forced the build to include the header. The check failed and QEMU used its own implementation, all without a source patch. While I was there, I made [unguarded calls to newer macOS APIs a build error](https://github.com/canonical/multipass/pull/5343) across Multipass and our vcpkg dependencies.
+<h4 class="mp-subheading" data-out>SSH timeouts</h4>
 
-At some point in its history, Multipass acquired an SSH timeout of infinity.
-
-It made sense for SSHFS. You wouldn’t want a mount to disappear just because it was idle. Unfortunately, SSH authentication and command execution were equally entitled to wait forever.
+Multipass had an SSH timeout of infinity. That made sense for SSHFS. You wouldn’t want a mount to disappear just because it was idle. Unfortunately, authentication and remote commands could wait forever too.
 
 I [decoupled SFTP polling from the session timeout](https://github.com/canonical/multipass/pull/5238). Idle SSHFS mounts now send keepalives every 30 seconds, and established SSH sessions have a ten-second timeout.
 
-I [moved mount ownership into the VM](https://github.com/canonical/multipass/pull/5588) so the daemon could drop its separate map of mount handlers.
+I also [moved mount ownership into each VM object](https://github.com/canonical/multipass/pull/5588) so the daemon could drop its duplicate map of mount handlers.
 
 <details class="mp-more">
 <summary data-out>More reliability fixes</summary>
@@ -67,40 +65,30 @@ I [moved mount ownership into the VM](https://github.com/canonical/multipass/pul
 <details class="mp-topic">
 <summary data-out>multipass::testing()</summary>
 
-I wanted to test the Windows backend I’d just written, so I built a [cross-platform end-to-end test framework](https://github.com/canonical/multipass/pull/4220) around the Multipass CLI. Then I started [testing upgrades](https://github.com/canonical/multipass/pull/4973).
+To test the Windows backend, I built an [end-to-end test framework](https://github.com/canonical/multipass/pull/4220) around the Multipass CLI. We now use it to verify releases on Linux, macOS and Windows.
 
-If you suspend a VM today, upgrade Multipass tomorrow and try to resume it, do you get your machine back?
+One of my [upgrade tests](https://github.com/canonical/multipass/pull/4973) suspends a VM, upgrades Multipass and tries to resume the VM. It caught a problem as soon as we changed the base image for our snap. The OVMF firmware had doubled from 2 MB to 4 MB. QEMU refused to restore the saved block into a region twice its size.
 
-On one build, the answer was no.
-
-A new base image for our snap had silently doubled the OVMF firmware size from 2 MB to 4 MB. QEMU refused to restore the saved block into a region twice its size.
-
-The upgrade tests caught it immediately.
-
-We started with 23 upgrade scenarios. One builds a branching snapshot tree, upgrades Multipass in place and restores each branch to check its files and resource settings. Others verify that mount ownership mappings survive and that cloud-init doesn’t decide to initialize an existing machine all over again.
-
-We use the suite to verify releases on Linux, macOS and Windows.
+The first suite covered 23 upgrade scenarios. One builds a tree of snapshots, upgrades Multipass in place and restores each branch to check its files and resource settings. Others check that mount ownership mappings survive and that cloud-init leaves existing machines alone.
 
 [How my local VM ended up on Akamai’s network →](/engineering/local-vm-on-akamai/)
 
-The Linux CLI suite took about 80 minutes per snap. Dividing it by file count wouldn’t help much. The mount and snapshot tests alone took 63% of that time.
-
-I [split the suite across four parallel runners](https://github.com/canonical/multipass/pull/5626), using historical timings to decide which tests go where.
+The Linux CLI suite took about 80 minutes per snap. Mount and snapshot tests accounted for 63% of that time, so I used previous run times to [divide the work among four runners](https://github.com/canonical/multipass/pull/5626).
 
 </details>
 
 <details class="mp-topic">
 <summary data-out>multipass::infrastructure()</summary>
 
-When I joined Multipass, we maintained our own forks of most of our dependencies. That complicated setup for new engineers and made it harder to audit the versions and patches we shipped.
+When I joined Multipass, we maintained forks of most of our dependencies. That complicated the first build for new engineers and made it hard to audit the versions and patches we shipped.
 
-I proposed moving everything to vcpkg and migrated 11 dependencies myself. I wrote custom ports, overlays and triplets for reproducible builds on all three platforms. [Qt](https://github.com/canonical/multipass/pull/4530) and [libssh](https://github.com/canonical/multipass/pull/4614) were on the list. So was [QEMU](https://github.com/canonical/multipass/pull/4799).
+I proposed moving to vcpkg and migrated 11 dependencies, including [Qt](https://github.com/canonical/multipass/pull/4530), [libssh](https://github.com/canonical/multipass/pull/4614) and [QEMU](https://github.com/canonical/multipass/pull/4799). I wrote custom ports, overlays and triplets to make builds reproducible across all three platforms.
 
-The QEMU port I wrote applies our patches, links dependencies statically and strips out features we don’t use. Both snap and non-snap builds use our copy of QEMU regardless of what’s installed on the host.
+My QEMU port applies our patches, links dependencies statically and omits features we don’t use. Both snap and non-snap builds use that copy regardless of what’s installed on the host.
 
 Linking libssh statically [broke initialization on Windows](https://github.com/canonical/multipass/pull/4812). The library used to call `ssh_init()` from `DllMain`. No DLL, no `DllMain`. Linux and macOS kept working thanks to a compiler-specific constructor attribute. I made initialization explicit in both the daemon and the CLI.
 
-One of the ports I wrote was for [out_ptr](https://github.com/canonical/multipass/pull/4900). After I [enabled C++23](https://github.com/canonical/multipass/pull/5462), I had the pleasure of [deleting it](https://github.com/canonical/multipass/pull/5463) in favor of `std::out_ptr`.
+I also wrote a port for [out_ptr](https://github.com/canonical/multipass/pull/4900). Once I [enabled C++23](https://github.com/canonical/multipass/pull/5462), I had the pleasure of [deleting it](https://github.com/canonical/multipass/pull/5463) in favor of `std::out_ptr`.
 
 <details class="mp-more">
 <summary data-out>Tooling and crash diagnostics</summary>
@@ -115,4 +103,4 @@ One of the ports I wrote was for [out_ptr](https://github.com/canonical/multipas
 
 </details>
 
-[View all my merged Multipass pull requests →](https://github.com/canonical/multipass/pulls?q=is%3Apr+is%3Amerged+author%3Axmkg)
+[All my merged Multipass pull requests →](https://github.com/canonical/multipass/pulls?q=is%3Apr+is%3Amerged+author%3Axmkg)

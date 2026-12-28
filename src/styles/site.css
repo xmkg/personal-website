@@ -150,7 +150,7 @@ h1{font-size:clamp(1.7rem,3vw,2.4rem); line-height:1.15; margin:0 0 .35em}
 h2.t{font-size:clamp(1.35rem,2.1vw,1.75rem); line-height:1.25}
 .sym{color:var(--signal,var(--text))}
 .note{font:400 13.5px/1.5 var(--mono); color:var(--signal,var(--muted)); margin:2px 0 20px}
-.tag{font:400 14px/1.5 var(--mono); color:var(--signal,var(--muted)); margin:0 0 24px}
+.tag{font:400 14px/1.5 var(--mono); color:var(--signal,var(--muted)); margin:0 0 24px; text-wrap:balance}
 .out p{margin:0 0 14px}
 .lead{font-size:19px; line-height:1.6}
 .muted{color:var(--muted)}
@@ -293,7 +293,7 @@ summary:hover{color:var(--amber)}
 .recent-posts{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
 .recent-posts li{display:grid;grid-template-columns:11ch 1fr;gap:12px;align-items:baseline}
 .recent-posts time{font:400 13px/1.5 var(--mono);color:var(--muted)}
-.recent-posts a{color:var(--text);text-decoration-color:var(--dim);line-height:1.45}
+.recent-posts a{color:var(--text);text-decoration-color:var(--dim);line-height:1.45;text-wrap:balance}
 .recent-posts a:hover{color:var(--amber)}
 @container (max-width:440px){
   .recent-posts{gap:16px}
